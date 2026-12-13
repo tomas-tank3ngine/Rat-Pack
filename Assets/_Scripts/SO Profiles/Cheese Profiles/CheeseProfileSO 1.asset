@@ -14,5 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CheeseProfileSO
   cheeseName: Parmesan
   cheesePrefab: {fileID: 0}
-  cheeseFlavour: 3
+  cheeseFlavour: 1
   weightPerSlice: 10

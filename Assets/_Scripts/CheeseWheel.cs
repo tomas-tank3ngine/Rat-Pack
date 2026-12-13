@@ -51,6 +51,13 @@ public class CheeseWheel : MonoBehaviour
         UpdateVisual(remainingSlices);
     }
 
+    // Refill the wheel, e.g. at the start of a round.
+    public void Restock()
+    {
+        remainingSlices = maxSlices;
+        UpdateVisual(remainingSlices);
+    }
+
     private void UpdateVisual(int slicesRemaining)
     {
         if (cheeseModels.Length == 0)

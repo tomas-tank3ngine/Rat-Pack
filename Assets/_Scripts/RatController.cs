@@ -17,6 +17,7 @@ public class RatController : MonoBehaviour
     public float patience;
     public float maxPatience;
     private bool patienceActive;
+    private bool despawnOnArrival;
 
     public float moveSpeed = 5f;
     public int initialSpend;
@@ -24,19 +25,18 @@ public class RatController : MonoBehaviour
     public int tipMax;
     public string preferredFlavour;
 
+    public string displayName;
+    public string greeting;
 
+    public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
+
+    private void Awake()
+    {
+        targetPosition = transform.position;
+    }
 
     private void Update()
     {
-        //Vector3 direction = (targetPosition - transform.position).normalized;
-
-        //if (!moving) return;
-
-        //if (direction != Vector3.zero)
-        //{
-        //    transform.forward = direction;
-        //}
-
         transform.position = Vector3.MoveTowards(
             transform.position,
             targetPosition,
@@ -46,22 +46,24 @@ public class RatController : MonoBehaviour
         if (Vector3.Distance(transform.position, targetPosition) < 0.05f)
         {
             isMoving = false;
+
+            if (despawnOnArrival)
+            {
+                Destroy(gameObject);
+                return;
+            }
         }
 
         if (!patienceActive)
             return;
+
         patience -= Time.deltaTime;
 
         if (patience <= 0)
         {
             patience = 0;
-
-            
-            
-            //gameObject.SetActive(false);
         }
 
-        // Update slider
         UpdatePatienceUI();
     }
 
@@ -69,6 +71,18 @@ public class RatController : MonoBehaviour
     {
         targetPosition = position;
         isMoving = true;
+    }
+
+    // Walk to the exit and remove the rat once it gets there.
+    public void LeaveAndDespawn(Vector3 exitPosition)
+    {
+        PausePatience();
+
+        if (patienceSlider != null)
+            patienceSlider.gameObject.SetActive(false);
+
+        despawnOnArrival = true;
+        MoveTo(exitPosition);
     }
 
     public void PausePatience()
@@ -92,27 +106,27 @@ public class RatController : MonoBehaviour
 
     private void UpdatePatienceUI()
     {
-        
+        if (patienceSlider == null || maxPatience <= 0f)
+            return;
 
         float patiencePercent = patience / maxPatience;
 
         patienceSlider.value = patiencePercent;
 
+        if (fillColor == null)
+            return;
+
         if (patienceSlider.value > 0.6f)
         {
             fillColor.color = highPatience;
         }
-
         else if (patienceSlider.value > 0.3f)
         {
             fillColor.color = mediumPatience;
         }
-        
         else
         {
             fillColor.color = lowPatience;
         }
-
     }
-
 }
