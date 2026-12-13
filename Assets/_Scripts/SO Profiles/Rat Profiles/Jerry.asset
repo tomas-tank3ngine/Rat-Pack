@@ -13,7 +13,11 @@ MonoBehaviour:
   m_Name: Jerry
   m_EditorClassIdentifier: Assembly-CSharp::RatProfileSO
   ratName: Jerry
-  preferredFlavour: Mild
-  patienceDuration: 30
   dialogueLines: []
   ratPrefab: {fileID: 8596086730506270957, guid: d99c58a3c80318d4cb4a092d6fc79bd2, type: 3}
+  initialSpend: 0
+  tipMin: 0
+  tipMax: 0
+  minRequestedWeight: 40
+  maxRequestedWeight: 120
+  preferredFlavour: 4

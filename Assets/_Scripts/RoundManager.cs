@@ -4,7 +4,6 @@ using System.Collections;
 
 public class RoundManager : MonoBehaviour
 {
-    //public float timeBetweenSpawns = 10f; // Default patience duration for the current round
     [SerializeField] public bool GameplayTimersActive = false;
 
 
@@ -26,11 +25,20 @@ public class RoundManager : MonoBehaviour
 
     [Header("Round Profile Settings")]
     [SerializeField] public int CurrentRound = 1;
+    [Tooltip("Patience for the current round's rats. Set from the round profile, or defaultPatience when the profile has none.")]
     [SerializeField] public float basePatience = 30f;
+    [SerializeField] public float defaultPatience = 30f;
     [SerializeField] public int RatsToSpawn;
     [SerializeField] public float SpawnRate;
     [SerializeField] public float DifficultyModifier;
     public bool roundEnded = false;
+
+    [Header("Orders")]
+    [Tooltip("Requested weights are rounded to this step, which should match the cheeses' weight per slice.")]
+    [SerializeField] public float orderWeightStep = 10f;
+
+    [Header("Penalties")]
+    [SerializeField] public float timeoutStarPenalty = 1f;
 
     [Header("Rat Profile Holder")]
     [SerializeField] public List<RatProfileSO> ratProfiles;
@@ -63,36 +71,62 @@ public class RoundManager : MonoBehaviour
     [Header("Star Manager")]
     [SerializeField] public StarManager StarManager;
 
+    // Per-round tallies for the round summary.
+    public class RoundStats
+    {
+        public int served;
+        public int perfect;
+        public int timedOut;
+        public float starsAtStart;
+    }
 
+    public RoundStats Stats { get; private set; } = new RoundStats();
+    public RoundStats TotalStats { get; private set; } = new RoundStats();
+    public bool GameWon { get; private set; }
+    public bool GameOver { get; private set; }
+
+    private GameHud hud;
+    public GameHud Hud => hud != null ? hud : (hud = GameHud.FindOrCreate());
+
+    public bool CanServe =>
+        currentState == cuttingState &&
+        currentRat != null &&
+        !GameOver;
+
+    public int LastRoundNumber
+    {
+        get
+        {
+            int last = 0;
+            foreach (var profile in roundProfiles)
+            {
+                if (profile != null && profile.roundNumber > last)
+                    last = profile.roundNumber;
+            }
+            return last;
+        }
+    }
+
+    public bool IsLastRound => CurrentRound >= LastRoundNumber;
 
 
     void Start()
     {
+        cameraManagerScript = GetComponent<CameraManager>();
+        hud = GameHud.FindOrCreate();
+
+        TotalStats.starsAtStart = StarManager != null ? StarManager.stars : 0f;
+
         currentState = loadState;
         currentState.EnterState(this);
-        cameraManagerScript = GetComponent<CameraManager>();
     }
 
-    // Update is called once per frame
     void Update()
     {
-        if (currentRat != null)
-        {
-            if (currentRat.GetComponent<RatController>().patience <= 0)
-            {
-                Debug.Log("Detected current rat = 0 patience");
-                StarManager.RemoveStars(1);
-                currentRat.GetComponent<RatController>().MoveTo(locations[2].transform.position);
-                currentRat = null;
-                SwitchState(startState);
-            }
-        }
-
-        if (!roundEnded && IsRoundComplete())
-        {
-            EndRound();
+        if (GameOver)
             return;
-        }
+
+        CheckCurrentRatPatience();
 
         currentState.UpdateState(this);
 
@@ -109,9 +143,34 @@ public class RoundManager : MonoBehaviour
             currentTimer = 0f;
             timerRunning = false;
 
-            //SwitchState(ratIntroState);
             OnSpawnTimerFinished();
-        }        
+        }
+    }
+
+    private void CheckCurrentRatPatience()
+    {
+        if (currentRat == null || currentState != cuttingState)
+            return;
+
+        RatController rat = currentRat.GetComponent<RatController>();
+
+        if (rat.patience > 0f)
+            return;
+
+        Debug.Log("Current rat ran out of patience");
+
+        StarManager.RemoveStars(timeoutStarPenalty);
+        Stats.timedOut++;
+        TotalStats.timedOut++;
+
+        Hud.HideOrder();
+        Hud.ShowFeedback(rat.DisplayName + " gave up!  " + GameHud.FormatStarChange(-timeoutStarPenalty), GameHud.BadColor);
+
+        rat.LeaveAndDespawn(locations[2].transform.position);
+        currentRat = null;
+
+        ChangeCameraView(CameraView.Counter);
+        AdvanceAfterCustomer();
     }
 
     public void SwitchState(RoundBaseState newState)
@@ -129,8 +188,7 @@ public class RoundManager : MonoBehaviour
 
     public void OnSpawnTimerFinished()
     {
-        Debug.Log("Rat Spawn Timer Finished - new rat should spawn");
-        
+        // One rat at the counter at a time: the next rat comes up when the current one leaves.
     }
 
     //Detect which round we are in and set the appropriate settings
@@ -138,23 +196,35 @@ public class RoundManager : MonoBehaviour
     {
         foreach (var roundProfile in roundProfiles)
         {
-            if (CurrentRound == roundProfile.roundNumber)
+            if (roundProfile != null && CurrentRound == roundProfile.roundNumber)
             {
                 RatsToSpawn = roundProfile.ratCount;
                 SpawnRate = roundProfile.spawnRate;
                 DifficultyModifier = roundProfile.DifficultyModifier;
+                basePatience = roundProfile.basePatience > 0f ? roundProfile.basePatience : defaultPatience;
 
                 Debug.Log("Loaded Round " + roundProfile.roundNumber);
-
-                break;
+                return;
             }
         }
+
+        Debug.LogWarning("No round profile for round " + CurrentRound);
     }
 
-    //Using settings from the current round, spawn that many rats (choosing randomly from the selection of rat profiles,
-    //and set inactive until they are spawned in th
+    public void ResetRoundStats()
+    {
+        Stats = new RoundStats
+        {
+            starsAtStart = StarManager != null ? StarManager.stars : 0f
+        };
+    }
+
+    //Using settings from the current round, spawn that many rats (choosing randomly from the selection of rat profiles),
+    //and set inactive until they come up to the counter
     public void GenerateRatQueue()
     {
+        int step = Mathf.Max(1, Mathf.RoundToInt(orderWeightStep));
+
         for (int i = 0; i < RatsToSpawn; i++)
         {
             // Pick random rat profile
@@ -167,6 +237,7 @@ public class RoundManager : MonoBehaviour
             rat.name = selectedProfile.ratName;
             var ratController = rat.GetComponent<RatController>();
             ratController.moveSpeed = 5;
+            ratController.displayName = selectedProfile.ratName;
             ratController.preferredFlavour = selectedProfile.preferredFlavour.ToString();
             ratController.initialSpend = selectedProfile.initialSpend;
             ratController.tipMin = selectedProfile.tipMin;
@@ -175,17 +246,21 @@ public class RoundManager : MonoBehaviour
             ratController.maxPatience = basePatience;
             ratController.starManager = StarManager;
 
+            if (selectedProfile.dialogueLines != null && selectedProfile.dialogueLines.Count > 0)
+            {
+                ratController.greeting =
+                    selectedProfile.dialogueLines[Random.Range(0, selectedProfile.dialogueLines.Count)];
+            }
+
             CustomerOrder newOrder = new CustomerOrder();
 
             newOrder.flavour =
                 selectedProfile.preferredFlavour.ToString();
 
-            // Randomized request weight
-            newOrder.requestedWeight =
-                Random.Range(
-                    selectedProfile.minRequestedWeight,
-                    selectedProfile.maxRequestedWeight + 1
-                );
+            // Ask for a whole number of slices, so a perfect cut is always possible.
+            int minSlices = Mathf.Max(1, Mathf.CeilToInt(selectedProfile.minRequestedWeight / (float)step));
+            int maxSlices = Mathf.Max(minSlices, Mathf.FloorToInt(selectedProfile.maxRequestedWeight / (float)step));
+            newOrder.requestedWeight = Random.Range(minSlices, maxSlices + 1) * step;
 
             ratController.order = newOrder;
 
@@ -197,8 +272,6 @@ public class RoundManager : MonoBehaviour
 
             // Set initial position to first location (waitlist spawn point)
             rat.transform.position = locations[0].transform.position;
-
-            //Debug.Log("Queued rat: " + selectedProfile.ratName);
         }
     }
 
@@ -211,12 +284,12 @@ public class RoundManager : MonoBehaviour
         rat.GetComponent<RatController>().MoveTo(locations[2].transform.position);
     }
 
-
-
-    //todo
     public void ShowUiMessage()
     {
-        Debug.Log("UI MESSAGE: RAT ARRIVAL");
+        RatController rat = GetCurrentRat();
+
+        if (rat != null)
+            Hud.ShowOrder(rat, orderWeightStep);
     }
 
     public void RunRatIntroSequence()
@@ -239,7 +312,63 @@ public class RoundManager : MonoBehaviour
 
         yield return new WaitForSeconds(introDelay);
 
-        SwitchState(cuttingState);
+        if (!GameOver && currentRat != null)
+            SwitchState(cuttingState);
+    }
+
+    // Called by the CheeseController when the player confirms a cut.
+    public void ServeCurrentRat()
+    {
+        if (!CanServe)
+            return;
+
+        SwitchState(servingState);
+    }
+
+    // Scores a serve, sends the rat away and brings up the next one.
+    public void CompleteServe(RatController rat, ServeResult result)
+    {
+        StarManager.AddStars(result.starDelta);
+
+        Stats.served++;
+        TotalStats.served++;
+
+        if (result.combinedPoints == 0)
+        {
+            Stats.perfect++;
+            TotalStats.perfect++;
+        }
+
+        string stars = GameHud.FormatStarChange(result.starDelta);
+
+        Color color = result.starDelta > 0f ? GameHud.GoodColor
+            : result.starDelta < 0f ? GameHud.BadColor
+            : GameHud.NeutralColor;
+
+        string detail = result.flavourMatch ? "" : "  (wrong flavour)";
+        Hud.ShowFeedback(result.rating + "!  " + stars + detail, color);
+        Hud.HideOrder();
+
+        rat.LeaveAndDespawn(locations[2].transform.position);
+        currentRat = null;
+
+        ChangeCameraView(CameraView.Counter);
+        AdvanceAfterCustomer();
+    }
+
+    // After a rat leaves: lose at zero stars, else next rat, else end the round.
+    public void AdvanceAfterCustomer()
+    {
+        if (StarManager != null && StarManager.IsEmpty)
+        {
+            EndGame(false);
+            return;
+        }
+
+        if (queuedRats.Count > 0)
+            SwitchState(startState);
+        else
+            EndRound();
     }
 
     public void ViewCounter()
@@ -293,12 +422,14 @@ public class RoundManager : MonoBehaviour
         bool isCounterView =
             cameraView == CameraView.Counter;
 
-        cameraManagerScript.SetView(
-            target,
-            isCounterView
-        );
+        if (cameraManagerScript != null)
+        {
+            cameraManagerScript.SetView(
+                target,
+                isCounterView
+            );
+        }
 
-        // NEW:
         switch (cameraView)
         {
             case CameraView.Cheese1:
@@ -327,29 +458,44 @@ public class RoundManager : MonoBehaviour
 
     public void EndRound()
     {
+        if (roundEnded)
+            return;
+
         roundEnded = true;
+        GameplayTimersActive = false;
+        timerRunning = false;
 
         Debug.Log("ROUND ENDED");
 
-        if (CurrentRound >= roundProfiles.Count)
+        if (IsLastRound)
         {
-            SwitchState(gameEndState);
+            EndGame(true);
             return;
         }
 
-        StartNextRound();
+        SwitchState(endState);
     }
 
-    public void EndGame()
+    public void EndGame(bool won)
     {
+        if (GameOver)
+            return;
+
         roundEnded = true;
+        GameWon = won;
 
         GameplayTimersActive = false;
         timerRunning = false;
 
-        Debug.Log("GAME ENDED");
+        if (activeRoutine != null)
+            StopCoroutine(activeRoutine);
+
+        ClearRats();
+
+        Debug.Log(won ? "GAME WON" : "GAME OVER");
 
         SwitchState(gameEndState);
+        GameOver = true;
     }
 
     public void StartNextRound()
@@ -360,12 +506,28 @@ public class RoundManager : MonoBehaviour
 
         roundEnded = false;
 
-        currentRat = null;
-        queuedRats.Clear();
-
-        LoadRoundSettings(); // IMPORTANT: re-apply new round config
+        ClearRats();
 
         SwitchState(loadState);
+    }
+
+    private void ClearRats()
+    {
+        foreach (GameObject rat in queuedRats)
+        {
+            if (rat != null)
+                Destroy(rat);
+        }
+
+        queuedRats.Clear();
+
+        if (currentRat != null)
+        {
+            currentRat.GetComponent<RatController>().LeaveAndDespawn(locations[2].transform.position);
+            currentRat = null;
+        }
+
+        Hud.HideOrder();
     }
 
     public bool IsRoundComplete()

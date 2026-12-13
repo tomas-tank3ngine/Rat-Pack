@@ -16,4 +16,4 @@ MonoBehaviour:
   ratCount: 3
   spawnRate: 30
   DifficultyModifier: 1
-  basePatience: 0
+  basePatience: 30

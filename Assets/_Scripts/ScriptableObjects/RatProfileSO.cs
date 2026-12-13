@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using static UnityEditor.LightingExplorerTableColumn;
 
 [CreateAssetMenu(fileName = "RatProfileSO", menuName = "Scriptable Objects/RatProfileSO")]
 public class RatProfileSO : ScriptableObject

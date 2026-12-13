@@ -5668,6 +5668,8 @@ MonoBehaviour:
   timerRunning: 0
   roundProfiles:
   - {fileID: 11400000, guid: 5418d8550b034de4f86abe6d3d004a5e, type: 2}
+  - {fileID: 11400000, guid: 773db8def793ff5489c69a0475427338, type: 2}
+  - {fileID: 11400000, guid: 02abcc75eacd4159b28a44971fd9d9ec, type: 2}
   currentView: 0
   cameraManagerScript: {fileID: 0}
   cameraTargets:
@@ -5684,6 +5686,7 @@ MonoBehaviour:
   ratProfiles:
   - {fileID: 11400000, guid: 133c5a61608a1e2428b8b0f20d207b33, type: 2}
   - {fileID: 11400000, guid: cd209c15c96366f498ea04ee597ede3b, type: 2}
+  - {fileID: 11400000, guid: 5413cc90708818b4a9175ea514d46ba5, type: 2}
   currentRat: {fileID: 0}
   queuedRats: []
   locations:

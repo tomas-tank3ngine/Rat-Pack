@@ -1,76 +1,62 @@
 using UnityEngine;
 
+// The outcome of serving one customer, for scoring and the HUD.
+public struct ServeResult
+{
+    public string cheeseName;
+    public int requestedSlices;
+    public int deliveredSlices;
+    public bool flavourMatch;
+
+    // 0 (spot on) to 4 (way off), per Grady's satisfaction table.
+    public int weightPoints;
+    public int flavourPoints;
+    public int combinedPoints;
+
+    public float starDelta;
+    public string rating;
+}
+
 public static class SatisfactionSystem
 {
-    public static float CalculateStarDelta(
-    CustomerOrder order,
-    float deliveredWeight,
-    string deliveredFlavour
-)
-    {
-        float weightError = Mathf.Abs(order.requestedWeight - deliveredWeight);
+    public const int MaxPoints = 4;
 
-        float weightScore = 1f - Mathf.Clamp01(weightError / 10f);
+    // Grady's satisfaction table: points off -> rating and star effect.
+    private static readonly string[] Ratings = { "Perfect", "Good", "OK", "Bad", "Terrible" };
+    private static readonly float[] StarEffects = { 0.5f, 0.25f, 0f, -0.25f, -0.5f };
 
-        int flavourDiff = GetFlavourDifference(order.flavour, deliveredFlavour);
-
-        float flavourScore = 1f - Mathf.Clamp01(flavourDiff / 5f);
-
-        float W = 0.7f;
-        float F = 0.3f;
-
-        float finalScore =
-            (weightScore * W) +
-            (flavourScore * F);
-
-        float adjusted = finalScore * finalScore;
-
-        return (adjusted - 0.5f);
-    }
-    public static float CalculateStars(
+    // weightShare: how much the weight counts against the flavour (0.6 = 60% weight, 40% flavour).
+    public static ServeResult Evaluate(
         CustomerOrder order,
-        float deliveredWeight,
-        string deliveredFlavour
-    )
+        int deliveredSlices,
+        float weightPerSlice,
+        string deliveredFlavour,
+        float weightShare = 0.6f)
     {
-        float weightDiff =
-            Mathf.Abs(order.requestedWeight - deliveredWeight);
+        float sliceWeight = Mathf.Max(0.0001f, weightPerSlice);
+        int requestedSlices = Mathf.RoundToInt(order.requestedWeight / sliceWeight);
 
-        int flavourDiff =
-            GetFlavourDifference(order.flavour, deliveredFlavour);
+        int weightPoints = Mathf.Min(MaxPoints, Mathf.Abs(requestedSlices - deliveredSlices));
 
-        float starChange = 0f;
+        // Placeholder until cheeses and orders get the three flavour axes (Phase 2):
+        // a match is 0 points off, a mismatch is the maximum.
+        bool flavourMatch = string.Equals(order.flavour, deliveredFlavour, System.StringComparison.OrdinalIgnoreCase);
+        int flavourPoints = flavourMatch ? 0 : MaxPoints;
 
-        // Weight influence (you can tune this)
-        if (weightDiff == 0)
-            starChange += 0.5f;
-        else if (weightDiff <= 1)
-            starChange += 0.25f;
-        else if (weightDiff <= 2)
-            starChange += 0f;
-        else if (weightDiff <= 3)
-            starChange -= 0.25f;
-        else
-            starChange -= 0.5f;
+        float w = Mathf.Clamp01(weightShare);
+        float blended = w * weightPoints + (1f - w) * flavourPoints;
+        int combinedPoints = Mathf.Clamp(Mathf.FloorToInt(blended + 0.5f), 0, MaxPoints);
 
-        // Flavour adjustment
-        if (flavourDiff == 1)
-            starChange += 0.25f;
-        else if (flavourDiff == 3)
-            starChange -= 0.25f;
-        else if (flavourDiff >= 4)
-            starChange -= 0.5f;
-
-        return starChange;
-    }
-
-    private static int GetFlavourDifference(
-        string a,
-        string b
-    )
-    {
-        // simple placeholder system for now
-        if (a == b) return 1;
-        return 3;
+        return new ServeResult
+        {
+            requestedSlices = requestedSlices,
+            deliveredSlices = deliveredSlices,
+            flavourMatch = flavourMatch,
+            weightPoints = weightPoints,
+            flavourPoints = flavourPoints,
+            combinedPoints = combinedPoints,
+            starDelta = StarEffects[combinedPoints],
+            rating = Ratings[combinedPoints]
+        };
     }
 }

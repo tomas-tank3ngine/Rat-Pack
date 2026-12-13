@@ -2,15 +2,13 @@ using UnityEngine;
 
 public class RoundEndState : RoundBaseState
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    // Between rounds: show the summary and wait for Continue.
     public override void EnterState(RoundManager round)
     {
         Debug.Log("Entered End Round State");
 
-        // show score screen
-        // disable controls
-        // calculate bonuses
-        // todo
+        round.GameplayTimersActive = false;
+        round.Hud.ShowRoundSummary(round, round.StartNextRound);
     }
     public override void UpdateState(RoundManager round)
     {

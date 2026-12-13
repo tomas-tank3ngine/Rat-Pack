@@ -6,7 +6,13 @@ public class RoundLoadState : RoundBaseState
     {
         round.roundEnded = false;
         round.LoadRoundSettings();
+        round.ResetRoundStats();
+
+        if (round.cheeseController != null)
+            round.cheeseController.RestockAll();
+
         round.GenerateRatQueue();
+        round.Hud.ShowRoundBanner(round.CurrentRound, round.LastRoundNumber);
 
         round.SwitchState(round.startState);
     }

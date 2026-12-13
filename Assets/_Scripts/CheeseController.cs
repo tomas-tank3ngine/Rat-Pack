@@ -16,9 +16,17 @@ public class CheeseController : MonoBehaviour
     private CheeseWheel activeCheese;
 
     [Header("Scoring")]
+    // Kept for existing scene references; stars are now applied by the RoundManager.
     [SerializeField] private StarManager starManager;
-    //[SerializeField] private float weightPerSlice = 10f;
 
+    [Tooltip("How much weight counts against flavour when rating a serve (0.6 = 60% weight, 40% flavour).")]
+    [Range(0f, 1f)]
+    [SerializeField] private float weightShare = 0.6f;
+
+    public CheeseWheel ActiveCheese => activeCheese;
+
+    public int SelectedSlices =>
+        cutSlider != null ? Mathf.RoundToInt(cutSlider.value) : 0;
 
     private void Start()
     {
@@ -44,43 +52,87 @@ public class CheeseController : MonoBehaviour
             return;
         }
 
+        if (activeCheese != null && activeCheese != cheeseWheels[index])
+        {
+            // Leave the wheel we're moving away from showing its real state.
+            activeCheese.PreviewCut(0);
+        }
+
         activeCheese = cheeseWheels[index];
 
         RefreshUI();
+        activeCheese.PreviewCut(SelectedSlices);
     }
 
+    // Wired to the Confirm button: asks the round to serve the current rat.
     public void ConfirmCut()
     {
-        RatController rat = roundManager.currentRat?.GetComponent<RatController>();
-        Debug.Log("CONFIRM CUT PRESSED");
+        if (roundManager == null)
+        {
+            Debug.LogError("CheeseController has no RoundManager");
+            return;
+        }
+
+        if (!roundManager.CanServe)
+        {
+            roundManager.Hud.ShowFeedback("Wait for a customer at the counter", GameHud.NeutralColor);
+            return;
+        }
+
         if (activeCheese == null)
         {
             Debug.LogError("activeCheese is NULL");
             return;
         }
 
-        if (rat == null)
+        if (SelectedSlices <= 0)
         {
-            Debug.LogError("currentRat is NULL");
+            roundManager.Hud.ShowFeedback("Cut some cheese first!", GameHud.NeutralColor);
             return;
         }
 
-        int amount =
-            Mathf.RoundToInt(cutSlider.value);
+        roundManager.ServeCurrentRat();
+    }
 
-        float deliveredWeight =
-            amount * activeCheese.Profile.weightPerSlice;
+    // Scores the current cut for this rat and removes the slices from the wheel.
+    // Returns null when there is nothing to serve.
+    public ServeResult? ServeCurrentCut(RatController rat)
+    {
+        if (activeCheese == null || rat == null)
+            return null;
 
-        float starDelta =
-            SatisfactionSystem.CalculateStars(
-                rat.order,
-                deliveredWeight,
-                activeCheese.Profile.cheeseFlavour.ToString()
-            );
+        int amount = Mathf.Min(SelectedSlices, activeCheese.RemainingSlices);
 
-        starManager.AddStars(starDelta);
+        if (amount <= 0)
+            return null;
+
+        ServeResult result = SatisfactionSystem.Evaluate(
+            rat.order,
+            amount,
+            activeCheese.Profile.weightPerSlice,
+            activeCheese.Profile.cheeseFlavour.ToString(),
+            weightShare);
+
+        result.cheeseName = activeCheese.Profile.cheeseName;
 
         activeCheese.CutSlices(amount);
+
+        cutSlider.value = 0;
+        RefreshUI();
+
+        return result;
+    }
+
+    public void RestockAll()
+    {
+        foreach (CheeseWheel wheel in cheeseWheels)
+        {
+            if (wheel != null)
+                wheel.Restock();
+        }
+
+        if (cutSlider != null)
+            cutSlider.value = 0;
 
         RefreshUI();
     }
@@ -99,6 +151,7 @@ public class CheeseController : MonoBehaviour
                 activeCheese.RemainingSlices
             );
     }
+
     private void OnSliderChanged(float value)
     {
         if (activeCheese == null)
@@ -108,26 +161,5 @@ public class CheeseController : MonoBehaviour
             Mathf.RoundToInt(value);
 
         activeCheese.PreviewCut(amount);
-    }
-
-    //public float GetDeliveredWeight(int cutAmount) { return cutAmount * weightPerSlice; }
-
-    public void ServeCurrentCut()
-    {
-        RatController rat = roundManager.currentRat?.GetComponent<RatController>();
-        if (activeCheese == null || rat == null)
-            return;
-
-        int amount = Mathf.RoundToInt(cutSlider.value);
-
-        float deliveredWeight = amount * activeCheese.Profile.weightPerSlice;
-        float delta = SatisfactionSystem.CalculateStars(
-            rat.order,
-            deliveredWeight,
-            activeCheese.Profile.cheeseFlavour.ToString());
-
-        starManager.AddStars(delta);
-
-        activeCheese.CutSlices(amount);
     }
 }

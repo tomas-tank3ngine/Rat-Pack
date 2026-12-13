@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -19,9 +17,13 @@ public class PatienceTimer : MonoBehaviour
 
     void Update()
     {
-        patienceWheel.fillAmount = Rat.patience; //updates the wheel
+        if (Rat == null || patienceWheel == null)
+            return;
 
-        if(Rat.patience == 0)
+        // Fill by the share of patience left, not the raw seconds.
+        patienceWheel.fillAmount = Rat.maxPatience > 0f ? Rat.patience / Rat.maxPatience : 0f;
+
+        if (Rat.patience <= 0f)
         {
             patienceWheel.enabled = false;
         }
