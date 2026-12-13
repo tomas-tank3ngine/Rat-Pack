@@ -139,7 +139,8 @@ public class GameHud : MonoBehaviour
             intro + "\n\n" +
             "Rats served: " + total.served + "\n" +
             "Perfect serves: " + total.perfect + "\n" +
-            "Rats who gave up: " + total.timedOut + "\n\n" +
+            "Rats who gave up: " + total.timedOut + "\n" +
+            "Cheese wasted: " + total.wasted + " slices\n\n" +
             "Final rating: " + FormatStars(round.StarManager.stars);
 
         ShowModal(title, body, "Play again", RestartScene, "Main menu", LoadMainMenu);

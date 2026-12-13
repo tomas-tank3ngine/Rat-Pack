@@ -183,8 +183,10 @@ public class CheeseController : MonoBehaviour
 
         if (scrapBowl != null)
         {
+            // Move by the mesh centre, not the pivot: Giuls' models have pivots far from the mesh.
             piece.transform.SetParent(null, true);
-            piece.transform.position = scrapBowl.position;
+            Vector3 offset = piece.transform.position - CheeseWheel.VertexCentroid(piece.gameObject);
+            piece.transform.position = scrapBowl.position + offset;
 
             GameObject crumbs = crumbsPrefab != null
                 ? Instantiate(crumbsPrefab, scrapBowl.position, Quaternion.identity)

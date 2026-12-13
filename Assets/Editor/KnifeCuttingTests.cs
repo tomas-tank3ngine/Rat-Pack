@@ -296,6 +296,84 @@ public class KnifeCuttingTests
         }
     }
 
+    // ---------- Final review fixes ----------
+
+    [UnityTest]
+    public IEnumerator KnifeAimer_ResolvesTheRenderingCamera()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return AimerCameraBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator AimerCameraBody()
+    {
+        yield return null;
+        yield return null;
+        KnifeAimer aimer = Object.FindAnyObjectByType<KnifeAimer>();
+        Assert.IsNotNull(aimer, "KnifeAimer not in scene");
+        Assert.IsNotNull(aimer.ActiveCamera, "no camera");
+        Assert.IsTrue(aimer.ActiveCamera.isActiveAndEnabled, "camera not rendering");
+    }
+
+    [UnityTest]
+    public IEnumerator Bin_DropsPieceIntoTheBowl()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return BinBowlBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator BinBowlBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+        Transform bowl = GameObject.Find("ScrapBowl").transform;
+
+        SelectMatchingCheese(round);
+        Assert.IsTrue(cc.CutSlices(3));
+        GameObject piece = cc.CurrentPiece.gameObject;
+        cc.BinPiece();
+
+        Vector3 c = CheeseWheel.VertexCentroid(piece);
+        Vector2 flat = new Vector2(c.x - bowl.position.x, c.z - bowl.position.z);
+        Assert.Less(flat.magnitude, 0.05f, "binned piece should sit in the bowl");
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest]
+    public IEnumerator GameOver_BinsPieceAndShowsWaste()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return GameOverWasteBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator GameOverWasteBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+
+        SelectMatchingCheese(round);
+        Assert.IsTrue(cc.CutSlices(4));
+
+        round.EndGame(false);
+        yield return null;
+        Assert.IsNull(cc.CurrentPiece);
+        Assert.AreEqual(4, round.TotalStats.wasted);
+
+        var body = GameObject.Find("GameHud/HudCanvas/Modal/Card/Body").GetComponent<TMPro.TMP_Text>();
+        StringAssert.Contains("Cheese wasted: 4 slices", body.text);
+        Time.timeScale = 1f;
+    }
+
     // ---------- helpers ----------
 
     private static IEnumerator FindRound(System.Action<RoundManager> found)

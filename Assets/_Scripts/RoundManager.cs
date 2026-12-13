@@ -494,6 +494,9 @@ public class RoundManager : MonoBehaviour
         if (GameOver)
             return;
 
+        // A piece still on the scale is thrown out (and counted) when the game ends.
+        cheeseController.DiscardPiece();
+
         roundEnded = true;
         GameWon = won;
 

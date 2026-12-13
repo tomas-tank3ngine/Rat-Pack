@@ -10,6 +10,9 @@ public class KnifeAimer : MonoBehaviour
     [SerializeField] private CheeseController controller;
     [SerializeField] private RoundManager round;
 
+    [Tooltip("Camera the player sees. Empty = the CameraManager's camera. (The scene's MainCamera-tagged camera is disabled, so Camera.main can't be relied on.)")]
+    [SerializeField] private Camera cam;
+
     [Header("Ghosts")]
     [SerializeField] private GameObject knifePrefab;
     [SerializeField] private Material ghostMaterial;
@@ -26,6 +29,22 @@ public class KnifeAimer : MonoBehaviour
     private int previewRemoved = -1;
 
     private bool warnedEmpty;
+
+    // The camera actually rendering the shop.
+    public Camera ActiveCamera
+    {
+        get
+        {
+            if (cam != null && cam.isActiveAndEnabled)
+                return cam;
+
+            CameraManager manager = FindAnyObjectByType<CameraManager>();
+            if (manager != null && manager.Camera != null && manager.Camera.isActiveAndEnabled)
+                return cam = manager.Camera;
+
+            return Camera.main;
+        }
+    }
 
     // How many slices the knife would cut with the pointer at this point on the wheel's top.
     // 0 when the point is off the wheel.
@@ -60,17 +79,17 @@ public class KnifeAimer : MonoBehaviour
     private void Update()
     {
         Mouse mouse = Mouse.current;
-        Camera cam = Camera.main;
+        Camera view = ActiveCamera;
         CheeseWheel wheel = controller != null ? controller.ActiveCheese : null;
 
-        if (mouse == null || cam == null || wheel == null || round == null || !round.IsCheeseView)
+        if (mouse == null || view == null || wheel == null || round == null || !round.IsCheeseView)
         {
             HideGhosts();
             warnedEmpty = false;
             return;
         }
 
-        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        Ray ray = view.ScreenPointToRay(mouse.position.ReadValue());
         Plane top = new Plane(Vector3.up, new Vector3(0f, wheel.TopY, 0f));
 
         if (!top.Raycast(ray, out float distance))
