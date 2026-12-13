@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+// Owns the single cut piece: cut it from the active wheel, then serve or bin it.
 public class CheeseController : MonoBehaviour
 {
 
@@ -10,8 +11,12 @@ public class CheeseController : MonoBehaviour
     private CheeseWheel[] cheeseWheels;
 
     [Header("UI")]
-    [SerializeField]
-    private Slider cutSlider;
+    [SerializeField] private Button serveButton;
+    [SerializeField] private Button binButton;
+
+    [Header("Piece")]
+    [SerializeField] private Transform scrapBowl;
+    [SerializeField] private GameObject crumbsPrefab;
 
     private CheeseWheel activeCheese;
 
@@ -25,20 +30,22 @@ public class CheeseController : MonoBehaviour
 
     public CheeseWheel ActiveCheese => activeCheese;
 
-    public int SelectedSlices =>
-        cutSlider != null ? Mathf.RoundToInt(cutSlider.value) : 0;
+    // The piece on the scale, or null. Only one can exist at a time.
+    public CheesePiece CurrentPiece { get; private set; }
+
+    public bool CanCut =>
+        CurrentPiece == null &&
+        roundManager != null && roundManager.CanServe &&
+        activeCheese != null && activeCheese.RemainingSlices > 0;
 
     private void Start()
     {
-
-        cutSlider.onValueChanged.AddListener(
-            OnSliderChanged
-        );
-
         if (cheeseWheels.Length > 0)
         {
             SetActiveCheese(0);
         }
+
+        RefreshButtons();
     }
 
     public void SetActiveCheese(int index)
@@ -53,11 +60,37 @@ public class CheeseController : MonoBehaviour
         }
 
         activeCheese = cheeseWheels[index];
-
-        RefreshUI();
     }
 
-    // Wired to the Confirm button: asks the round to serve the current rat.
+    // Cuts a piece of `slices` slices (clamped to what's left) from the active wheel.
+    // Returns false, changing nothing, when a cut isn't allowed right now.
+    public bool CutSlices(int slices)
+    {
+        if (!CanCut)
+        {
+            if (CurrentPiece == null && activeCheese != null && activeCheese.RemainingSlices == 0 && roundManager != null)
+                roundManager.Hud.ShowFeedback("Out of " + activeCheese.Profile.cheeseName + "!", GameHud.NeutralColor);
+
+            return false;
+        }
+
+        int amount = Mathf.Clamp(slices, 1, activeCheese.RemainingSlices);
+
+        activeCheese.CutSlices(amount);
+        int removedAfterCut = activeCheese.MaxSlices - activeCheese.RemainingSlices;
+
+        GameObject visual = activeCheese.CreatePieceVisual(amount, removedAfterCut);
+        visual.SetActive(true);
+
+        CheesePiece piece = visual.AddComponent<CheesePiece>();
+        piece.Init(activeCheese.Profile, amount);
+        CurrentPiece = piece;
+
+        RefreshButtons();
+        return true;
+    }
+
+    // Wired to the Serve button: asks the round to serve the current rat.
     public void ConfirmCut()
     {
         if (roundManager == null)
@@ -72,13 +105,7 @@ public class CheeseController : MonoBehaviour
             return;
         }
 
-        if (activeCheese == null)
-        {
-            Debug.LogError("activeCheese is NULL");
-            return;
-        }
-
-        if (SelectedSlices <= 0)
+        if (CurrentPiece == null)
         {
             roundManager.Hud.ShowFeedback("Cut some cheese first!", GameHud.NeutralColor);
             return;
@@ -87,33 +114,68 @@ public class CheeseController : MonoBehaviour
         roundManager.ServeCurrentRat();
     }
 
-    // Scores the current cut for this rat and removes the slices from the wheel.
+    // Scores the piece on the scale for this rat and hands it over.
     // Returns null when there is nothing to serve.
     public ServeResult? ServeCurrentCut(RatController rat)
     {
-        if (activeCheese == null || rat == null)
+        if (CurrentPiece == null || rat == null)
             return null;
 
-        int amount = Mathf.Min(SelectedSlices, activeCheese.RemainingSlices);
-
-        if (amount <= 0)
-            return null;
+        CheesePiece piece = CurrentPiece;
 
         ServeResult result = SatisfactionSystem.Evaluate(
             rat.order,
-            amount,
-            activeCheese.Profile.weightPerSlice,
-            activeCheese.Profile.cheeseFlavour.ToString(),
+            piece.Slices,
+            piece.Profile.weightPerSlice,
+            piece.Profile.cheeseFlavour.ToString(),
             weightShare);
 
-        result.cheeseName = activeCheese.Profile.cheeseName;
+        result.cheeseName = piece.Profile.cheeseName;
 
-        activeCheese.CutSlices(amount);
-
-        cutSlider.value = 0;
-        RefreshUI();
+        CurrentPiece = null;
+        Destroy(piece.gameObject);
+        RefreshButtons();
 
         return result;
+    }
+
+    // Wired to the Bin button: throws the piece away. Its slices are gone for the round.
+    public void BinPiece()
+    {
+        if (CurrentPiece == null)
+            return;
+
+        CheesePiece piece = CurrentPiece;
+        CurrentPiece = null;
+
+        if (roundManager != null)
+            roundManager.RecordWaste(piece.Slices);
+
+        if (scrapBowl != null)
+        {
+            piece.transform.SetParent(null, true);
+            piece.transform.position = scrapBowl.position;
+
+            GameObject crumbs = crumbsPrefab != null
+                ? Instantiate(crumbsPrefab, scrapBowl.position, Quaternion.identity)
+                : null;
+
+            Destroy(piece.gameObject, 1.5f);
+            if (crumbs != null)
+                Destroy(crumbs, 1.5f);
+        }
+        else
+        {
+            Destroy(piece.gameObject);
+        }
+
+        RefreshButtons();
+    }
+
+    // Bins any piece left over (e.g. at round end), counting it as waste.
+    public void DiscardPiece()
+    {
+        BinPiece();
     }
 
     public void RestockAll()
@@ -123,32 +185,16 @@ public class CheeseController : MonoBehaviour
             if (wheel != null)
                 wheel.Restock();
         }
-
-        if (cutSlider != null)
-            cutSlider.value = 0;
-
-        RefreshUI();
     }
 
-    private void RefreshUI()
+    private void RefreshButtons()
     {
-        if (activeCheese == null)
-            return;
+        bool hasPiece = CurrentPiece != null;
 
-        cutSlider.maxValue =
-            activeCheese.RemainingSlices;
+        if (serveButton != null)
+            serveButton.interactable = hasPiece;
 
-        cutSlider.value =
-            Mathf.Min(
-                cutSlider.value,
-                activeCheese.RemainingSlices
-            );
-    }
-
-    private void OnSliderChanged(float value)
-    {
-        if (activeCheese == null)
-            return;
-
+        if (binButton != null)
+            binButton.interactable = hasPiece;
     }
 }

@@ -108,7 +108,8 @@ public class GameHud : MonoBehaviour
         string body =
             "Rats served: " + stats.served + "\n" +
             "Perfect serves: " + stats.perfect + "\n" +
-            "Rats who gave up: " + stats.timedOut + "\n\n" +
+            "Rats who gave up: " + stats.timedOut + "\n" +
+            "Cheese wasted: " + stats.wasted + " slices\n\n" +
             "Rating: " + FormatStars(round.StarManager.stars) +
             "  (" + FormatStarChange(starChange) + " this round)";
 

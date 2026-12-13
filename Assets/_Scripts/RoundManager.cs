@@ -77,6 +77,7 @@ public class RoundManager : MonoBehaviour
         public int served;
         public int perfect;
         public int timedOut;
+        public int wasted;
         public float starsAtStart;
     }
 
@@ -87,6 +88,15 @@ public class RoundManager : MonoBehaviour
 
     private GameHud hud;
     public GameHud Hud => hud != null ? hud : (hud = GameHud.FindOrCreate());
+
+    public bool IsCheeseView => currentView != CameraView.Counter;
+
+    // Slices thrown away (binned) this round.
+    public void RecordWaste(int slices)
+    {
+        Stats.wasted += slices;
+        TotalStats.wasted += slices;
+    }
 
     public bool CanServe =>
         currentState == cuttingState &&
@@ -464,6 +474,9 @@ public class RoundManager : MonoBehaviour
         roundEnded = true;
         GameplayTimersActive = false;
         timerRunning = false;
+
+        // A piece still on the scale is thrown out: wheels restock next round.
+        cheeseController.DiscardPiece();
 
         Debug.Log("ROUND ENDED");
 

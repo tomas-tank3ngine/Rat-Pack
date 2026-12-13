@@ -38,4 +38,205 @@ public class KnifeCuttingTests
             Assert.Less(Vector3.Angle(wheel.CutEdgeDirection, expected), 1f, wheel.name + " edge after cut");
         }
     }
+
+    // ---------- Task 3: one piece per order ----------
+
+    [UnityTest]
+    public IEnumerator Bin_RemovesSlicesAndCountsWaste()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return BinBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator BinBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+
+        SelectMatchingCheese(round);
+        int n = cc.ActiveCheese.RemainingSlices;
+
+        Assert.IsTrue(cc.CutSlices(3));
+        Assert.AreEqual(n - 3, cc.ActiveCheese.RemainingSlices);
+        Assert.AreEqual(3, cc.CurrentPiece.Slices);
+
+        cc.BinPiece();
+        Assert.IsNull(cc.CurrentPiece);
+        Assert.AreEqual(3, round.Stats.wasted);
+        Assert.AreEqual(n - 3, cc.ActiveCheese.RemainingSlices);
+
+        Assert.IsTrue(cc.CutSlices(OrderSlices(round)));
+        cc.ConfirmCut();
+        yield return WaitUntil(() => round.Stats.served == 1);
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest]
+    public IEnumerator SecondCut_RefusedWhilePieceOnScale()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return SecondCutBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator SecondCutBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+
+        SelectMatchingCheese(round);
+        int n = cc.ActiveCheese.RemainingSlices;
+
+        Assert.IsTrue(cc.CutSlices(2));
+        Assert.IsFalse(cc.CutSlices(2));
+        Assert.AreEqual(n - 2, cc.ActiveCheese.RemainingSlices);
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest]
+    public IEnumerator Serve_UsesPiecesCheese_AfterSwitchingWheels()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return SwitchWheelsBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator SwitchWheelsBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+        RatController rat = round.GetCurrentRat();
+
+        SelectMatchingCheese(round);
+        string matchingName = cc.ActiveCheese.Profile.cheeseName;
+        Assert.IsTrue(cc.CutSlices(2));
+
+        SelectCheese(round, w => w.Profile.cheeseName != matchingName);
+        Assert.IsFalse(cc.CutSlices(1));
+
+        ServeResult? result = cc.ServeCurrentCut(rat);
+        Assert.IsTrue(result.HasValue);
+        Assert.AreEqual(matchingName, result.Value.cheeseName);
+        Assert.IsTrue(result.Value.flavourMatch);
+        Assert.AreEqual(2, result.Value.deliveredSlices);
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest]
+    public IEnumerator Cut_EmptyWheel_Refused()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return EmptyWheelBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator EmptyWheelBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+
+        SelectMatchingCheese(round);
+        while (cc.ActiveCheese.RemainingSlices > 0)
+        {
+            Assert.IsTrue(cc.CutSlices(10));
+            cc.BinPiece();
+        }
+
+        Assert.IsFalse(cc.CutSlices(1));
+        Assert.IsNull(cc.CurrentPiece);
+        Assert.AreEqual(cc.ActiveCheese.MaxSlices, round.Stats.wasted);
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest]
+    public IEnumerator EndRound_BinsPieceAsWaste()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return EndRoundBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator EndRoundBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+
+        SelectMatchingCheese(round);
+        Assert.IsTrue(cc.CutSlices(4));
+
+        round.EndRound();
+        Assert.IsNull(cc.CurrentPiece);
+        Assert.AreEqual(4, round.Stats.wasted);
+        Time.timeScale = 1f;
+    }
+
+    // ---------- helpers ----------
+
+    private static IEnumerator FindRound(System.Action<RoundManager> found)
+    {
+        RoundManager round = null;
+        for (int i = 0; i < 300 && round == null; i++)
+        {
+            round = Object.FindAnyObjectByType<RoundManager>();
+            if (round == null) yield return null;
+        }
+        Assert.IsNotNull(round, "RoundManager not found");
+        Time.timeScale = 4f;
+        found(round);
+    }
+
+    private static IEnumerator WaitUntil(System.Func<bool> condition, float timeout = 60f)
+    {
+        float t = 0f;
+        while (!condition() && t < timeout)
+        {
+            t += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        Assert.IsTrue(condition(), "Timed out waiting");
+    }
+
+    private static int OrderSlices(RoundManager round)
+    {
+        return Mathf.RoundToInt(round.GetCurrentRat().order.requestedWeight / 10f);
+    }
+
+    private static void SelectMatchingCheese(RoundManager round)
+    {
+        string flavour = round.GetCurrentRat().order.flavour;
+        SelectCheese(round, w => w.Profile.cheeseFlavour.ToString() == flavour);
+    }
+
+    private static void SelectCheese(RoundManager round, System.Func<CheeseWheel, bool> want)
+    {
+        RoundManager.CameraView[] views =
+        {
+            RoundManager.CameraView.Cheese1, RoundManager.CameraView.Cheese2, RoundManager.CameraView.Cheese3
+        };
+
+        foreach (var view in views)
+        {
+            round.ChangeCameraView(view);
+            if (want(round.cheeseController.ActiveCheese))
+                return;
+        }
+
+        Assert.Fail("No cheese matched");
+    }
 }
