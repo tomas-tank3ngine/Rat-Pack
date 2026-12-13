@@ -52,16 +52,9 @@ public class CheeseController : MonoBehaviour
             return;
         }
 
-        if (activeCheese != null && activeCheese != cheeseWheels[index])
-        {
-            // Leave the wheel we're moving away from showing its real state.
-            activeCheese.PreviewCut(0);
-        }
-
         activeCheese = cheeseWheels[index];
 
         RefreshUI();
-        activeCheese.PreviewCut(SelectedSlices);
     }
 
     // Wired to the Confirm button: asks the round to serve the current rat.
@@ -157,9 +150,5 @@ public class CheeseController : MonoBehaviour
         if (activeCheese == null)
             return;
 
-        int amount =
-            Mathf.RoundToInt(value);
-
-        activeCheese.PreviewCut(amount);
     }
 }
