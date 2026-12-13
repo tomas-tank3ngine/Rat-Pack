@@ -32,4 +32,16 @@ public class CutMathTests
         Assert.AreEqual(-1f, CutMath.Balance(0f, 60f));   // empty scale: money-side down
         Assert.AreEqual(0f, CutMath.Balance(40f, 0f));    // no order: level
     }
+
+    [Test]
+    public void ShouldCut_OnlyOnClickOffUiWhenAllowed()
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            bool clicked = (i & 1) != 0, overUi = (i & 2) != 0, canCut = (i & 4) != 0;
+            bool expected = clicked && !overUi && canCut;
+            Assert.AreEqual(expected, KnifeAimer.ShouldCut(clicked, overUi, canCut),
+                "clicked=" + clicked + " overUi=" + overUi + " canCut=" + canCut);
+        }
+    }
 }

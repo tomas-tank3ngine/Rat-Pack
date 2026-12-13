@@ -268,6 +268,34 @@ public class KnifeCuttingTests
         return scale;
     }
 
+    // ---------- Task 5: aiming ----------
+
+    [UnityTest]
+    public IEnumerator SlicesUnderPointer_MatchesAngle()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return SlicesUnderPointerBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator SlicesUnderPointerBody()
+    {
+        yield return null;
+        foreach (CheeseWheel wheel in Object.FindObjectsByType<CheeseWheel>(FindObjectsSortMode.None))
+        {
+            Vector3 dir = Quaternion.AngleAxis(3.4f * CutMath.DegreesPerSlice, Vector3.up) * wheel.CutEdgeDirection;
+
+            Vector3 inside = wheel.Center + dir * wheel.Radius * 0.5f;
+            inside.y = wheel.TopY;
+            Assert.AreEqual(3, KnifeAimer.SlicesUnderPointer(wheel, inside), wheel.name + " inside");
+
+            Vector3 outside = wheel.Center + dir * wheel.Radius * 2f;
+            outside.y = wheel.TopY;
+            Assert.AreEqual(0, KnifeAimer.SlicesUnderPointer(wheel, outside), wheel.name + " outside");
+        }
+    }
+
     // ---------- helpers ----------
 
     private static IEnumerator FindRound(System.Action<RoundManager> found)
