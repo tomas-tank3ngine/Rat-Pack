@@ -186,6 +186,88 @@ public class KnifeCuttingTests
         Time.timeScale = 1f;
     }
 
+    // ---------- Task 4: the scale ----------
+
+    [UnityTest]
+    public IEnumerator Scale_BalanceFollowsPieceAndOrder()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return ScaleBalanceBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator ScaleBalanceBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        ScaleDisplay scale = EnsureScale();
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+        SelectMatchingCheese(round);
+
+        yield return null;
+        Assert.AreEqual(-1f, scale.Balance, 0.001f, "empty scale");
+
+        Assert.IsTrue(cc.CutSlices(OrderSlices(round)));
+        yield return null;
+        Assert.AreEqual(0f, scale.Balance, 0.001f, "exact cut");
+
+        cc.BinPiece();
+        Assert.IsTrue(cc.CutSlices(OrderSlices(round) + 4));
+        yield return null;
+        Assert.Greater(scale.Balance, 0f, "over");
+
+        cc.BinPiece();
+        Assert.IsTrue(cc.CutSlices(1));
+        yield return null;
+        Assert.Less(scale.Balance, 0f, "under");
+        Time.timeScale = 1f;
+    }
+
+    [UnityTest]
+    public IEnumerator RatGivesUp_PieceStays()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return RatGivesUpBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator RatGivesUpBody()
+    {
+        RoundManager round = null;
+        yield return FindRound(r => round = r);
+        ScaleDisplay scale = EnsureScale();
+        Time.timeScale = 10f;
+        yield return WaitUntil(() => round.CanServe);
+        CheeseController cc = round.cheeseController;
+
+        GameObject firstRat = round.currentRat;
+        SelectMatchingCheese(round);
+        Assert.IsTrue(cc.CutSlices(1));
+
+        yield return WaitUntil(() => firstRat == null && round.CanServe);
+        yield return null;
+
+        Assert.IsNotNull(cc.CurrentPiece, "piece should stay on the scale");
+        RatController newRat = round.GetCurrentRat();
+        Assert.AreEqual(CutMath.Balance(cc.CurrentPiece.Weight, newRat.order.requestedWeight), scale.Balance, 0.001f);
+        Time.timeScale = 1f;
+    }
+
+    private static ScaleDisplay EnsureScale()
+    {
+        ScaleDisplay scale = Object.FindAnyObjectByType<ScaleDisplay>();
+        if (scale == null)
+        {
+            GameObject go = GameObject.Find("Scale");
+            Assert.IsNotNull(go, "Scale object not found");
+            scale = go.AddComponent<ScaleDisplay>();
+        }
+        return scale;
+    }
+
     // ---------- helpers ----------
 
     private static IEnumerator FindRound(System.Action<RoundManager> found)

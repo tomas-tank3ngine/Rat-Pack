@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -17,6 +18,8 @@ public class CheeseController : MonoBehaviour
     [Header("Piece")]
     [SerializeField] private Transform scrapBowl;
     [SerializeField] private GameObject crumbsPrefab;
+    [SerializeField] private ScaleDisplay scale;
+    [SerializeField] private float moveToScaleSeconds = 0.3f;
 
     private CheeseWheel activeCheese;
 
@@ -86,8 +89,35 @@ public class CheeseController : MonoBehaviour
         piece.Init(activeCheese.Profile, amount);
         CurrentPiece = piece;
 
+        if (scale == null)
+            scale = FindAnyObjectByType<ScaleDisplay>();
+
+        if (scale != null)
+            StartCoroutine(MovePieceToScale(piece, scale.Holder));
+
         RefreshButtons();
         return true;
+    }
+
+    private IEnumerator MovePieceToScale(CheesePiece piece, Transform holder)
+    {
+        Vector3 start = piece.transform.position;
+        Vector3 offset = start - CheeseWheel.VertexCentroid(piece.gameObject);
+        float t = 0f;
+
+        while (t < 1f)
+        {
+            // Served or binned while moving: stop.
+            if (piece == null || piece != CurrentPiece)
+                yield break;
+
+            t += Time.deltaTime / Mathf.Max(0.01f, moveToScaleSeconds);
+            piece.transform.position = Vector3.Lerp(start, holder.position + offset, Mathf.SmoothStep(0f, 1f, t));
+            yield return null;
+        }
+
+        if (piece != null && piece == CurrentPiece)
+            piece.transform.SetParent(holder, true);
     }
 
     // Wired to the Serve button: asks the round to serve the current rat.
