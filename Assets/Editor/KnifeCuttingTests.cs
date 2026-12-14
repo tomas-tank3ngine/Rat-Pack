@@ -296,6 +296,35 @@ public class KnifeCuttingTests
         }
     }
 
+    // ---------- Playtest fixes ----------
+
+    [UnityTest]
+    public IEnumerator GhostKnife_LiesAlongTheCutLine_SizedToTheWheel()
+    {
+        EditorSceneManager.OpenScene("Assets/CheeseShop.unity");
+        yield return new EnterPlayMode();
+        yield return GhostKnifeBody();
+        yield return new ExitPlayMode();
+    }
+
+    private static IEnumerator GhostKnifeBody()
+    {
+        yield return null;
+        KnifeAimer aimer = Object.FindAnyObjectByType<KnifeAimer>();
+        CheeseWheel wheel = Object.FindAnyObjectByType<CheeseWheel>();
+
+        GameObject knife = aimer.CreateGhostKnife();
+        aimer.PlaceKnife(knife.transform, Vector3.right, wheel);
+        Bounds b = CheeseWheel.WorldBounds(knife);
+
+        Assert.That(b.size.x, Is.EqualTo(wheel.Radius * 1.1f).Within(wheel.Radius * 0.15f), "length along the cut line");
+        Assert.Less(b.size.z, b.size.x * 0.5f, "should lie along the line, not across it");
+        Assert.Less(b.size.y, b.size.x * 0.5f, "should lie flat, not stand up");
+        Assert.GreaterOrEqual(b.min.y, wheel.TopY, "should rest on top of the wheel");
+        Assert.That(b.center.x, Is.EqualTo(wheel.Center.x + wheel.Radius * 0.5f).Within(wheel.Radius * 0.1f));
+        Assert.That(b.center.z, Is.EqualTo(wheel.Center.z).Within(wheel.Radius * 0.1f));
+    }
+
     // ---------- Final review fixes ----------
 
     [UnityTest]

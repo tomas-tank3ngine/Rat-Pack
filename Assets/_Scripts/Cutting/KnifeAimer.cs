@@ -17,11 +17,19 @@ public class KnifeAimer : MonoBehaviour
     [SerializeField] private GameObject knifePrefab;
     [SerializeField] private Material ghostMaterial;
 
-    [Tooltip("Extra rotation applied to the knife model so its blade lies along the cut line.")]
+    [Tooltip("Extra rotation for the knife, in a frame where +Z runs along the cut line (spin Z to roll the blade, Y 180 to flip it end for end).")]
     [SerializeField] private Vector3 knifeRotationOffset = Vector3.zero;
     [SerializeField] private float knifeHeight = 0.02f;
 
+    [Tooltip("Knife length as a fraction of the wheel's radius.")]
+    [SerializeField] private float knifeLengthOfRadius = 1.1f;
+
+    [Tooltip("The preview is drawn this much bigger than the wedge, so it wraps it instead of flickering against it.")]
+    [SerializeField] private float previewInflate = 1.04f;
+
     private GameObject ghostKnife;
+    private Vector3 knifeLongAxis = Vector3.forward;
+    private float knifeLength = 1f;
 
     private GameObject preview;
     private CheeseWheel previewWheel;
@@ -149,6 +157,7 @@ public class KnifeAimer : MonoBehaviour
             DestroyPreview();
             preview = wheel.CreatePieceVisual(slices, removedNow + slices);
             preview.name = "Cut preview";
+            Inflate(preview.transform, wheel.Center, previewInflate);
             MakeGhost(preview);
             previewWheel = wheel;
             previewSlices = slices;
@@ -161,21 +170,55 @@ public class KnifeAimer : MonoBehaviour
         if (knifePrefab != null)
         {
             if (ghostKnife == null)
-            {
-                ghostKnife = Instantiate(knifePrefab);
-                ghostKnife.name = "Ghost knife";
-                MakeGhost(ghostKnife);
-            }
+                CreateGhostKnife();
 
             Vector3 lineDir = Quaternion.AngleAxis(CutMath.DegreesPerSlice * slices, Vector3.up) * wheel.CutEdgeDirection;
-            Vector3 pos = wheel.Center + lineDir * wheel.Radius * 0.5f;
-            pos.y = wheel.TopY + knifeHeight;
-
-            ghostKnife.transform.SetPositionAndRotation(
-                pos,
-                Quaternion.LookRotation(lineDir, Vector3.up) * Quaternion.Euler(knifeRotationOffset));
+            PlaceKnife(ghostKnife.transform, lineDir, wheel);
             ghostKnife.SetActive(true);
         }
+    }
+
+    public GameObject CreateGhostKnife()
+    {
+        if (ghostKnife != null)
+            return ghostKnife;
+
+        ghostKnife = Instantiate(knifePrefab, Vector3.zero, Quaternion.identity);
+        ghostKnife.name = "Ghost knife";
+        MakeGhost(ghostKnife);
+
+        // Measure the model as authored: its longest axis is the blade.
+        Vector3 size = CheeseWheel.WorldBounds(ghostKnife).size;
+        Vector3 scale = ghostKnife.transform.localScale;
+        size = new Vector3(size.x / scale.x, size.y / scale.y, size.z / scale.z);
+
+        if (size.x >= size.y && size.x >= size.z) { knifeLongAxis = Vector3.right; knifeLength = size.x; }
+        else if (size.y >= size.z) { knifeLongAxis = Vector3.up; knifeLength = size.y; }
+        else { knifeLongAxis = Vector3.forward; knifeLength = size.z; }
+
+        return ghostKnife;
+    }
+
+    // Lies the knife flat along the cut line, spanning the wheel's radius, resting on its top.
+    public void PlaceKnife(Transform knife, Vector3 lineDir, CheeseWheel wheel)
+    {
+        knife.localScale = Vector3.one * (wheel.Radius * knifeLengthOfRadius / Mathf.Max(knifeLength, 1e-4f));
+        knife.rotation = Quaternion.LookRotation(lineDir, Vector3.up)
+                         * Quaternion.Euler(knifeRotationOffset)
+                         * Quaternion.FromToRotation(knifeLongAxis, Vector3.forward);
+        knife.position = Vector3.zero;
+
+        Bounds b = CheeseWheel.WorldBounds(knife.gameObject);
+        Vector3 target = wheel.Center + lineDir * wheel.Radius * 0.5f;
+        target.y = wheel.TopY + knifeHeight + b.extents.y;
+        knife.position = target - b.center;
+    }
+
+    // Scales a transform about a world point.
+    private static void Inflate(Transform t, Vector3 about, float factor)
+    {
+        t.position = about + (t.position - about) * factor;
+        t.localScale *= factor;
     }
 
     private void HideGhosts()
