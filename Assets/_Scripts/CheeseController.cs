@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -32,6 +33,9 @@ public class CheeseController : MonoBehaviour
     [SerializeField] private float weightShare = 0.6f;
 
     public CheeseWheel ActiveCheese => activeCheese;
+
+    // The wheels in view order (Cheese1, Cheese2, Cheese3).
+    public IReadOnlyList<CheeseWheel> Wheels => cheeseWheels;
 
     // The piece on the scale, or null. Only one can exist at a time.
     public CheesePiece CurrentPiece { get; private set; }
@@ -74,6 +78,7 @@ public class CheeseController : MonoBehaviour
             if (CurrentPiece == null && activeCheese != null && activeCheese.RemainingSlices == 0 && roundManager != null)
                 roundManager.Hud.ShowFeedback("Out of " + activeCheese.Profile.cheeseName + "!", GameHud.NeutralColor);
 
+            CMLog.Event("cut_refused", "reason", RefusalReason());
             return false;
         }
 
@@ -88,6 +93,11 @@ public class CheeseController : MonoBehaviour
         CheesePiece piece = visual.AddComponent<CheesePiece>();
         piece.Init(activeCheese.Profile, amount);
         CurrentPiece = piece;
+
+        RatController rat = roundManager.GetCurrentRat();
+        CMLog.Event("cut", "cheese", activeCheese.Profile.cheeseName, "flavour", activeCheese.Profile.cheeseFlavour,
+            "slices", amount, "grams", amount * activeCheese.Profile.weightPerSlice,
+            "want_grams", rat != null ? rat.order.requestedWeight : 0f, "left_in_wheel", activeCheese.RemainingSlices);
 
         if (scale == null)
             scale = FindAnyObjectByType<ScaleDisplay>();
@@ -161,6 +171,7 @@ public class CheeseController : MonoBehaviour
             weightShare);
 
         result.cheeseName = piece.Profile.cheeseName;
+        result.deliveredWeight = piece.Slices * piece.Profile.weightPerSlice;
 
         CurrentPiece = null;
         Destroy(piece.gameObject);
@@ -177,6 +188,8 @@ public class CheeseController : MonoBehaviour
 
         CheesePiece piece = CurrentPiece;
         CurrentPiece = null;
+
+        CMLog.Event("bin", "cheese", piece.Profile.cheeseName, "slices", piece.Slices);
 
         if (roundManager != null)
             roundManager.RecordWaste(piece.Slices);
@@ -208,6 +221,14 @@ public class CheeseController : MonoBehaviour
     public void DiscardPiece()
     {
         BinPiece();
+    }
+
+    private string RefusalReason()
+    {
+        if (activeCheese == null) return "no_wheel";
+        if (CurrentPiece != null) return "piece_on_scale";
+        if (roundManager == null || !roundManager.CanServe) return "no_customer";
+        return "empty_wheel";
     }
 
     public void RestockAll()

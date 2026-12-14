@@ -7,6 +7,7 @@ public struct ServeResult
     public int requestedSlices;
     public int deliveredSlices;
     public bool flavourMatch;
+    public float deliveredWeight;
 
     // 0 (spot on) to 4 (way off), per Grady's satisfaction table.
     public int weightPoints;

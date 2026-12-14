@@ -27,7 +27,12 @@ game is lost at zero stars.
   SatisfactionSystem (scoring), StarRatingSystem, CameraManager, UI Scripts/ (GameHud), Cutting/ (CutMath,
   KnifeAimer, ScaleDisplay, CheesePiece), ScriptableObjects/ and "SO Profiles/" (CheeseProfileSO,
   RatProfileSO, RoundConfigSO and their assets).
+- Assets/_Scripts/Playtest/: CMLog (JSON Lines event log, one file per game), CMAutoPlay (headless bot,
+  enabled by `-autoplay` flags) and CMBotProfile (its skill levels).
 - Assets/3D/: Giuls' models, materials (Ghost.mat is the knife preview material) and prefabs.
+- Tools/: build_win.ps1 (Windows build to Builds/Win64), run_bots.ps1, bot_report.py, run_timeline.py, cmlogs.py
+  (shared log reader) and test_tools.py. Balance checks with bots: the playtest-bots skill
+  (.claude/skills/playtest-bots/).
 
 ## Things that will bite you
 - `Camera.main` is null in CheeseShop: the MainCamera-tagged camera is disabled. The rendering camera is
@@ -49,6 +54,8 @@ In Git Bash from anywhere:
 Add `-testFilter <TestName>` for one test. Exit code 0 = all passed; failures are in results.xml
 (`result="Failed"` test cases with their messages); compile errors show as `error CS` lines in test.log.
 Takes about 2-4 minutes.
+Games played by tests log to a temp folder (CMLogTestRun), never among testers' logs.
+The Python log tools have their own tests: `python Tools/test_tools.py`.
 
 ## Workflow rules
 - Work test-first: a failing test, then the fix. Run the whole suite before calling something done.

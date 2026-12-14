@@ -1,0 +1,18 @@
+{"t":0.0,"e":"header","build":"0.1.0","session":"ABC234","date":"2026-12-14 10:00:00","os":"Windows 11","screen":"640x480","unity":"6000.4.5f1","platform":"WindowsPlayer","autoplay":true,"bot_profile":"average","bot_speed":10,"bot_seed":42,"bot_games":1,"bot_minutes":30}
+{"t":0.0,"e":"round_start","round":1,"rats":2,"patience":30,"stars":3}
+{"t":0.1,"e":"autoplay_start","profile":"average","speed":10,"seed":42,"games":1,"game":1}
+{"t":2.0,"e":"rat_arrive","rat":"Jerry","flavour":"Mild","want_grams":60,"want_slices":6,"patience":30}
+{"t":7.0,"e":"autoplay_decision","rat":"Jerry","want_slices":6,"chose_cheese":"Cheddar","right_flavour":true,"fallback":false,"intended_slices":9,"error":3}
+{"t":7.0,"e":"view","to":"cheese2"}
+{"t":7.0,"e":"cut","cheese":"Cheddar","flavour":"Mild","slices":9,"grams":90,"want_grams":60,"left_in_wheel":23}
+{"t":7.5,"e":"bin","cheese":"Cheddar","slices":9}
+{"t":9.0,"e":"autoplay_decision","rat":"Jerry","want_slices":6,"chose_cheese":"Cheddar","right_flavour":true,"fallback":false,"intended_slices":5,"error":-1}
+{"t":9.0,"e":"cut","cheese":"Cheddar","flavour":"Mild","slices":5,"grams":50,"want_grams":60,"left_in_wheel":18}
+{"t":10.0,"e":"serve","rat":"Jerry","cheese":"Cheddar","flavour_match":true,"grams":50,"want_grams":60,"error_pct":-16.7,"rating":"Good","star_delta":0.25,"stars":3.25,"patience_left":22}
+{"t":10.0,"e":"view","to":"counter"}
+{"t":12.0,"e":"rat_arrive","rat":"Ronny","flavour":"Crumbly","want_grams":80,"want_slices":8,"patience":30}
+{"t":42.0,"e":"timeout","rat":"Ronny","want_grams":80,"stars":2.25}
+{"t":42.0,"e":"round_end","round":1,"served":1,"perfect":0,"timed_out":1,"wasted":9,"stars":2.25}
+{"t":43.0,"e":"game_end","won":false,"rounds_played":1,"served":1,"perfect":0,"timed_out":1,"wasted":9,"stars":2.25,"play_time":43}
+{"t":43.0,"e":"autoplay_result","reason":"lost","game":1}
+{"t":43.1,"e":"quit","rou
