@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -107,7 +106,7 @@ public class Phase1SmokeTests
         GameObject firstRat = round.currentRat;
         float before = round.StarManager.stars;
 
-        // Confirm with nothing cut must not serve.
+        // Serve with no piece on the scale must not serve.
         round.cheeseController.ConfirmCut();
         yield return null;
         Assert.AreEqual(firstRat, round.currentRat);
@@ -156,7 +155,7 @@ public class Phase1SmokeTests
         RatController rat = round.GetCurrentRat();
         SelectCheese(round, w => w.Profile.cheeseFlavour.ToString() == rat.order.flavour);
         int wanted = Mathf.RoundToInt(rat.order.requestedWeight / 10f) + extraSlices;
-        int got = SetSlices(round, wanted);
+        int got = Cut(round, wanted);
         round.cheeseController.ConfirmCut();
         return got == wanted;
     }
@@ -165,7 +164,7 @@ public class Phase1SmokeTests
     {
         RatController rat = round.GetCurrentRat();
         SelectCheese(round, w => w.Profile.cheeseFlavour.ToString() != rat.order.flavour);
-        SetSlices(round, Mathf.RoundToInt(rat.order.requestedWeight / 10f) + 4);
+        Cut(round, Mathf.RoundToInt(rat.order.requestedWeight / 10f) + 4);
         round.cheeseController.ConfirmCut();
     }
 
@@ -186,12 +185,17 @@ public class Phase1SmokeTests
         Assert.Fail("No cheese matched");
     }
 
-    private static int SetSlices(RoundManager round, int slices)
+    // Cuts a piece from the active wheel (clamped to what's left). Returns the piece's size.
+    private static int Cut(RoundManager round, int slices)
     {
-        var field = typeof(CheeseController).GetField("cutSlider", BindingFlags.NonPublic | BindingFlags.Instance);
-        var slider = (Slider)field.GetValue(round.cheeseController);
-        slider.value = slices;  // clamps to what's left on the wheel
-        return round.cheeseController.SelectedSlices;
+        CheeseController cc = round.cheeseController;
+        if (cc.ActiveCheese.RemainingSlices == 0)
+        {
+            // Wheel ran out: fall back to any wheel with stock.
+            SelectCheese(round, w => w.RemainingSlices > 0);
+        }
+        cc.CutSlices(slices);
+        return cc.CurrentPiece != null ? cc.CurrentPiece.Slices : 0;
     }
 
     private static bool IsModalOpen()

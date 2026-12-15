@@ -108,7 +108,8 @@ public class GameHud : MonoBehaviour
         string body =
             "Rats served: " + stats.served + "\n" +
             "Perfect serves: " + stats.perfect + "\n" +
-            "Rats who gave up: " + stats.timedOut + "\n\n" +
+            "Rats who gave up: " + stats.timedOut + "\n" +
+            "Cheese wasted: " + stats.wasted + " slices\n\n" +
             "Rating: " + FormatStars(round.StarManager.stars) +
             "  (" + FormatStarChange(starChange) + " this round)";
 
@@ -138,7 +139,8 @@ public class GameHud : MonoBehaviour
             intro + "\n\n" +
             "Rats served: " + total.served + "\n" +
             "Perfect serves: " + total.perfect + "\n" +
-            "Rats who gave up: " + total.timedOut + "\n\n" +
+            "Rats who gave up: " + total.timedOut + "\n" +
+            "Cheese wasted: " + total.wasted + " slices\n\n" +
             "Final rating: " + FormatStars(round.StarManager.stars);
 
         ShowModal(title, body, "Play again", RestartScene, "Main menu", LoadMainMenu);
