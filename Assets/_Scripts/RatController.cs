@@ -85,6 +85,17 @@ public class RatController : MonoBehaviour
         MoveTo(exitPosition);
     }
 
+    // World-space corners of the patience circle above the rat's head, for HUD layout.
+    // False when the rat has no circle or it is hidden.
+    public bool TryGetPatienceCorners(Vector3[] corners)
+    {
+        if (patienceSlider == null || !patienceSlider.gameObject.activeInHierarchy)
+            return false;
+
+        ((RectTransform)patienceSlider.transform).GetWorldCorners(corners);
+        return true;
+    }
+
     public void PausePatience()
     {
         patienceActive = false;

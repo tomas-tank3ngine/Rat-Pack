@@ -24,7 +24,8 @@ game is lost at zero stars.
 - Assets/CheeseShop.unity: the game scene. Assets/Scenes/MainMenu.unity: the menu (build index 0).
 - Assets/_Scripts/: game code. RoundManager (round state machine: Load, Start, RatIntro, Cutting, Serving,
   End, GameEnd; states in "Game States/"), CheeseController (cut / serve / bin), CheeseWheel, RatController,
-  SatisfactionSystem (scoring), StarRatingSystem, CameraManager, UI Scripts/ (GameHud), Cutting/ (CutMath,
+  SatisfactionSystem (scoring), StarRatingSystem, CameraManager, UI Scripts/ (GameHud: order bubble, rat-line
+  tracker, banners, modals; HudLayout: its pure layout helpers), Cutting/ (CutMath,
   KnifeAimer, ScaleDisplay, CheesePiece), ScriptableObjects/ and "SO Profiles/" (CheeseProfileSO,
   RatProfileSO, RoundConfigSO and their assets).
 - Assets/3D/: Giuls' models, materials (Ghost.mat is the knife preview material) and prefabs.

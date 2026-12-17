@@ -79,6 +79,8 @@ public class RoundManager : MonoBehaviour
         public int timedOut;
         public int wasted;
         public float starsAtStart;
+        // Each rat that has left the counter, in order (drives the HUD's rat-line tracker).
+        public List<RatOutcome> outcomes = new List<RatOutcome>();
     }
 
     public RoundStats Stats { get; private set; } = new RoundStats();
@@ -172,6 +174,8 @@ public class RoundManager : MonoBehaviour
         StarManager.RemoveStars(timeoutStarPenalty);
         Stats.timedOut++;
         TotalStats.timedOut++;
+        Stats.outcomes.Add(RatOutcome.GaveUp);
+        TotalStats.outcomes.Add(RatOutcome.GaveUp);
 
         Hud.HideOrder();
         Hud.ShowFeedback(rat.DisplayName + " gave up!  " + GameHud.FormatStarChange(-timeoutStarPenalty), GameHud.BadColor);
@@ -342,6 +346,8 @@ public class RoundManager : MonoBehaviour
 
         Stats.served++;
         TotalStats.served++;
+        Stats.outcomes.Add(RatOutcome.Served);
+        TotalStats.outcomes.Add(RatOutcome.Served);
 
         if (result.combinedPoints == 0)
         {
