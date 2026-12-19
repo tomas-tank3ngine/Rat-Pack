@@ -59,6 +59,16 @@ public class GameHud : MonoBehaviour
 
     // ---------- Public API ----------
 
+    // A round summary or the end screen is showing.
+    public bool ModalOpen => modal != null && modal.activeSelf;
+
+    // Does what clicking the modal's primary button does ("Next round" or "Play again").
+    public void PressPrimary()
+    {
+        if (ModalOpen)
+            primaryButton.onClick.Invoke();
+    }
+
     public void ShowOrder(RatController rat, float sliceWeight)
     {
         int slices = Mathf.RoundToInt(rat.order.requestedWeight / Mathf.Max(0.0001f, sliceWeight));

@@ -12,6 +12,9 @@ public class RoundLoadState : RoundBaseState
             round.cheeseController.RestockAll();
 
         round.GenerateRatQueue();
+
+        CMLog.Event("round_start", "round", round.CurrentRound, "rats", round.queuedRats.Count,
+            "patience", round.basePatience, "stars", round.StarManager != null ? round.StarManager.stars : 0f);
         round.Hud.ShowRoundBanner(round.CurrentRound, round.LastRoundNumber);
 
         round.SwitchState(round.startState);

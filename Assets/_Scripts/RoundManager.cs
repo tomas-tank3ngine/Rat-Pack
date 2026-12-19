@@ -127,6 +127,8 @@ public class RoundManager : MonoBehaviour
 
         TotalStats.starsAtStart = StarManager != null ? StarManager.stars : 0f;
 
+        CMLog.Init();
+
         currentState = loadState;
         currentState.EnterState(this);
     }
@@ -139,6 +141,13 @@ public class RoundManager : MonoBehaviour
         CheckCurrentRatPatience();
 
         currentState.UpdateState(this);
+
+        if (CMLog.SnapshotDue())
+        {
+            RatController current = GetCurrentRat();
+            CMLog.Event("snapshot", "round", CurrentRound, "stars", Stars, "queue", queuedRats.Count,
+                "patience", current != null ? current.patience : -1f, "view", ViewName(currentView));
+        }
 
         if (!GameplayTimersActive)
             return;
@@ -172,6 +181,8 @@ public class RoundManager : MonoBehaviour
         StarManager.RemoveStars(timeoutStarPenalty);
         Stats.timedOut++;
         TotalStats.timedOut++;
+
+        CMLog.Event("timeout", "rat", rat.DisplayName, "want_grams", rat.order.requestedWeight, "stars", Stars);
 
         Hud.HideOrder();
         Hud.ShowFeedback(rat.DisplayName + " gave up!  " + GameHud.FormatStarChange(-timeoutStarPenalty), GameHud.BadColor);
@@ -320,6 +331,15 @@ public class RoundManager : MonoBehaviour
 
         ShowUiMessage();
 
+        RatController arrived = GetCurrentRat();
+        if (arrived != null)
+        {
+            CMLog.Event("rat_arrive", "rat", arrived.DisplayName, "flavour", arrived.order.flavour,
+                "want_grams", arrived.order.requestedWeight,
+                "want_slices", Mathf.RoundToInt(arrived.order.requestedWeight / Mathf.Max(0.0001f, orderWeightStep)),
+                "patience", arrived.patience);
+        }
+
         yield return new WaitForSeconds(introDelay);
 
         if (!GameOver && currentRat != null)
@@ -348,6 +368,12 @@ public class RoundManager : MonoBehaviour
             Stats.perfect++;
             TotalStats.perfect++;
         }
+
+        float want = rat.order.requestedWeight;
+        CMLog.Event("serve", "rat", rat.DisplayName, "cheese", result.cheeseName, "flavour_match", result.flavourMatch,
+            "grams", result.deliveredWeight, "want_grams", want,
+            "error_pct", want > 0f ? System.Math.Round((result.deliveredWeight - want) / want * 100.0, 1) : 0.0,
+            "rating", result.rating, "star_delta", result.starDelta, "stars", Stars, "patience_left", rat.patience);
 
         string stars = GameHud.FormatStarChange(result.starDelta);
 
@@ -457,6 +483,8 @@ public class RoundManager : MonoBehaviour
 
         currentView = cameraView;
 
+        CMLog.Event("view", "to", ViewName(cameraView));
+
         Debug.Log("Changed to: " + cameraView);
     }
 
@@ -477,6 +505,9 @@ public class RoundManager : MonoBehaviour
 
         // A piece still on the scale is thrown out: wheels restock next round.
         cheeseController.DiscardPiece();
+
+        CMLog.Event("round_end", "round", CurrentRound, "served", Stats.served, "perfect", Stats.perfect,
+            "timed_out", Stats.timedOut, "wasted", Stats.wasted, "stars", Stars);
 
         Debug.Log("ROUND ENDED");
 
@@ -499,6 +530,11 @@ public class RoundManager : MonoBehaviour
 
         roundEnded = true;
         GameWon = won;
+
+        CMLog.Event("game_end", "won", won, "rounds_played", CurrentRound, "served", TotalStats.served,
+            "perfect", TotalStats.perfect, "timed_out", TotalStats.timedOut, "wasted", TotalStats.wasted,
+            "stars", Stars, "play_time", System.Math.Round(CMLog.Elapsed, 1));
+        // The file stays open for the bot's result line; OnDestroy (Play again, Main menu, quit) closes it.
 
         GameplayTimersActive = false;
         timerRunning = false;
@@ -544,6 +580,22 @@ public class RoundManager : MonoBehaviour
         }
 
         Hud.HideOrder();
+    }
+
+    private float Stars => StarManager != null ? StarManager.stars : 0f;
+
+    private static string ViewName(CameraView view)
+    {
+        return view.ToString().ToLowerInvariant();   // counter, cheese1, cheese2, cheese3
+    }
+
+    // Leaving the scene: Play again, Main menu or quit. Mid-game, that is a quit.
+    private void OnDestroy()
+    {
+        if (!GameOver)
+            CMLog.Event("quit", "round", CurrentRound, "stars", Stars, "play_time", System.Math.Round(CMLog.Elapsed, 1));
+
+        CMLog.Close();
     }
 
     public bool IsRoundComplete()
