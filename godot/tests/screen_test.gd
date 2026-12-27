@@ -369,7 +369,11 @@ func press_pause_and_leave() -> void:
 func part_lose() -> void:
 	await open_level(1)
 	await rat_waiting()
+	await cut(40)
+	var grams: int = game.shift.on_scale()
 	await seconds(40.2)
+	check(grams > 0 and game.shift.pile.is_empty() and game.shop.pile == null, "a rat leaving bins the cheese")
+	check(game.shift.wasted == grams and is_equal_approx(game.shift.stars, 2.0), "for no more than the star it costs")
 	check(game.shift.lost == 1 and not game.hud.celebrating(), "a rat gives up")
 	await picture("gave_up")
 	var rats := 0

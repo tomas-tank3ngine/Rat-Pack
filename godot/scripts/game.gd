@@ -345,6 +345,8 @@ func _served(result: Dictionary) -> void:
 
 
 func _gave_up() -> void:
+	if shop.pile:
+		sounds.play("bin")
 	shop.bin_pile()
 	shop.send_rat(4, Shift.LEAVE_TIME)
 	hud.hide_order()

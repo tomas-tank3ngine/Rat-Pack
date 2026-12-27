@@ -305,11 +305,11 @@ func test_every_cut_after_the_first_costs_patience() -> void:
 	near(shift.patience_left(), 0.6, "a line that cuts nothing is free")
 	shift.bin()
 	take(shift, 40)
-	near(shift.patience_left(), 0.6, "after binning, the first cut is free again")
+	near(shift.patience_left(), 0.4, "binning doesn't bring the free cut back")
 	shift.serve()
 	wait_for_rat(shift)
 	take(shift, 40)
-	near(shift.patience_left(), 1.0, "and for the next rat")
+	near(shift.patience_left(), 1.0, "the next rat brings a new free cut")
 
 
 func test_a_cut_always_leaves_a_moment_to_serve() -> void:
@@ -396,6 +396,8 @@ func test_a_rat_gives_up() -> void:
 	same(shift.wasted, grams, "that cheese is wasted")
 	wait_for_rat(shift)
 	check(shift.order != first and shift.can_cut(), "next rat")
+	take(shift, 40)
+	near(shift.patience_left(), 1.0, "with a free cut of its own")
 
 
 func test_patience_waits_for_the_rat_to_arrive() -> void:

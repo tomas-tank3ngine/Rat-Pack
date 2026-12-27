@@ -51,7 +51,7 @@ The card that introduces a cheese gives the weight of a whole wheel, so you can 
 - What's left stays on the board in whatever shape it is, and the next cut starts from that.
 - A line over a gap takes only the biggest chunk it cuts off [Call]. Loops in a line are ignored, and shaky lines are evened out a little.
 - **Every cut adds to the scale, and the turn goes on.** Too little? Cut a bit more. Only serving, or the rat giving up, ends the turn.
-- **The first cut is free. Every one after it costs a fifth of the rat's patience [Call: the amount],** whatever its size. "First" means onto an empty scale, so it's free again after binning [Call]. That leaves room for one or two top-ups, but not for chipping away. A cut never takes the last 1.5 seconds, so there's always a moment to serve [Call].
+- **The first cut is free. Every one after it costs a fifth of the rat's patience [Call: the amount],** whatever its size. It's one free cut per rat: binning doesn't bring it back. That leaves room for one or two top-ups, but not for chipping away. A cut never takes the last 1.5 seconds, so there's always a moment to serve [Call].
 - A cut's cost is shown: that piece of the patience bar turns red and drops off, the order shakes, and the rat shudders and huffs.
 - **Cheese never runs out.** Once a cheese has less than a third of a wheel left, or less than twice what's still missing plus 2 slices, a whole wheel takes its place [Call: the numbers]. The doubling is because only the smaller part of a cut goes on the scale.
 
@@ -82,7 +82,7 @@ The card that introduces a cheese gives the weight of a whole wheel, so you can 
 - **One-cut bonus:** +0.25 for a Perfect or Good weight from a single cut. Perfect used to be worth 0.5 by itself. It was halved because topping up makes it much easier, and at 0.5 you'd reach five stars without ever needing the bonus [Call: the numbers].
 - The bonus is celebrated: a "One cut!" sign, confetti, its own fanfare, and the rat spins as it jumps.
 - **After** serving, the game shows what was cut and what was asked for, in grams [Call]. That is how the player learns.
-- A rat that runs out of patience costs 1 star. Whatever was on the scale is wasted, and the next rat starts with it empty [Call].
+- A rat that runs out of patience costs 1 star. Whatever was on the scale is binned for no extra stars, and the next rat starts with it empty.
 
 ### Binning
 

@@ -46,6 +46,8 @@ var chosen := ""
 var shapes := {}
 ## The pieces on the scale, each {"cheese", "shape", "grams"}, in the order they were cut.
 var pile: Array[Dictionary] = []
+## Cuts made for this rat, binned ones too. The first is free.
+var cuts := 0
 
 var served_count := 0
 var perfect := 0
@@ -117,6 +119,7 @@ func step(dt: float) -> void:
 			_clock += dt
 			if _clock >= LEAVE_TIME:
 				turn += 1
+				cuts = 0
 				_clock = 0.0
 				patience = patience_total
 				state = State.ARRIVING
@@ -161,7 +164,7 @@ func left(cheese: String) -> float:
 
 
 ## Cuts the chosen cheese along a drawn line and adds the piece to the scale. The turn goes on, but
-## every cut after the first costs patience, so chipping away until the scale is level doesn't pay.
+## every cut after a rat's first costs patience, so chipping away until the scale is level doesn't pay.
 ## False if the line doesn't get across.
 func cut(line: PackedVector2Array) -> bool:
 	if not can_cut():
@@ -174,7 +177,8 @@ func cut(line: PackedVector2Array) -> bool:
 	var piece := {"cheese": chosen, "shape": parts.piece, "grams": roundi(CutMath.grams(parts.piece, chosen))}
 	pile.append(piece)
 	was_cut.emit(piece, parts.rest)
-	if pile.size() > 1:
+	cuts += 1
+	if cuts > 1:
 		_use_patience()
 	_swap_small_wheels()
 	return true
