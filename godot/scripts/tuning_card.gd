@@ -3,7 +3,7 @@ extends Card
 ## Sliders for playtesting. Left out of release builds.
 
 const TITLES := {
-	"patience": "Patience ×", "start_stars": "Starting stars", "bin_cost": "Stars to bin", "one_cut_bonus": "One-cut bonus",
+	"patience": "Patience ×", "cut_cost": "Patience per cut", "start_stars": "Starting stars", "bin_cost": "Stars to bin", "one_cut_bonus": "One-cut bonus",
 	"give_up_cost": "Stars when a rat leaves", "max_tilt": "Scale tilt", "tilt_speed": "Scale speed",
 }
 
@@ -11,6 +11,7 @@ const TITLES := {
 func _init(tuning: Tuning) -> void:
 	super()
 	title("Tuning")
+	box.add_theme_constant_override("separation", 14)
 	say("Orange means changed. Starts with the next level.", 38, Look.SOFT)
 	for key in Tuning.SLIDERS:
 		var info: Array = Tuning.SLIDERS[key]

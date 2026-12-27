@@ -171,9 +171,9 @@ func bring_rat(which: int, seconds: float) -> void:
 	rat.come(seconds)
 
 
-func send_rat(points: int, seconds: float) -> void:
+func send_rat(points: int, seconds: float, twirl := false) -> void:
 	if rat:
-		rat.react(points, seconds)
+		rat.react(points, seconds, twirl)
 		rat = null
 
 

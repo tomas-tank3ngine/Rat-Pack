@@ -25,6 +25,10 @@ var _grams := Look.label("", 96)
 var _flavour := Look.label("", 48)
 var _patience := ColorRect.new()
 var _patience_back := ColorRect.new()
+## Bits of patience knocked off the bar, on their way down.
+var _chunks := Control.new()
+var _shake: Tween
+var _party := Party.new()
 var _toast := Paper.new(Look.PAPER, 9)
 var _toast_title := Look.label("", 100)
 var _toast_detail := Look.label("", 46)
@@ -85,6 +89,8 @@ func _build_top() -> void:
 	_patience.size = _patience_back.size
 	_patience.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_patience_back.add_child(_patience)
+	_chunks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_order.add_child(_chunks)
 
 
 func _build_bottom() -> void:
@@ -118,6 +124,8 @@ func _build_toast() -> void:
 	_toast.custom_minimum_size = Vector2(840, 300)
 	_toast.size = _toast.custom_minimum_size
 	_toast.pivot_offset = _toast.size / 2
+	# Behind the message, so confetti never covers the words.
+	add_child(_party)
 	add_child(_toast)
 	for text: Label in [_toast_title, _toast_detail]:
 		_toast.add_child(text)
@@ -154,6 +162,7 @@ func start(cheeses: Array) -> void:
 		_tab_row.add_child(tab)
 		tabs[cheese] = tab
 	_toast.visible = false
+	_party.stop()
 	hide_order()
 
 
@@ -184,6 +193,49 @@ func show_order(order: Dictionary) -> void:
 
 func hide_order() -> void:
 	_order.visible = false
+	_order.rotation = 0.0
+	if _shake:
+		_shake.kill()
+	for chunk in _chunks.get_children():
+		chunk.queue_free()
+
+
+## Knocks a piece off the patience bar: it flashes, drops off and fades, and the order shakes.
+## Both are shares of a full bar.
+func hit_patience(before: float, after: float) -> void:
+	var chunk := ColorRect.new()
+	chunk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chunk.position = _patience_back.position + Vector2(_patience_back.size.x * after, 0)
+	chunk.size = Vector2(_patience_back.size.x * (before - after), _patience_back.size.y)
+	chunk.pivot_offset = chunk.size / 2
+	chunk.color = Color.WHITE
+	_chunks.add_child(chunk)
+	var drop := chunk.create_tween()
+	drop.tween_property(chunk, "scale", Vector2(1.06, 2.4), 0.09).set_ease(Tween.EASE_OUT)
+	drop.parallel().tween_property(chunk, "color", Color("ff3b2f"), 0.09)
+	drop.tween_property(chunk, "position:y", chunk.position.y + 190.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	drop.parallel().tween_property(chunk, "rotation", 0.35, 0.5)
+	drop.parallel().tween_property(chunk, "scale", Vector2.ONE, 0.5)
+	drop.parallel().tween_property(chunk, "modulate:a", 0.0, 0.2).set_delay(0.3)
+	drop.tween_callback(chunk.queue_free)
+	if _shake:
+		_shake.kill()
+	_shake = create_tween()
+	for lean in [0.028, -0.024, 0.016, -0.01, 0.0]:
+		_shake.tween_property(_order, "rotation", lean, 0.05)
+
+
+func falling_chunks() -> int:
+	return _chunks.get_child_count()
+
+
+## For a good weight in one cut. The sign goes just above the message.
+func celebrate() -> void:
+	_party.start(Vector2(size.x / 2, _toast.position.y - 92))
+
+
+func celebrating() -> bool:
+	return _party.going()
 
 
 func toast(title: String, detail: String, color: Color, seconds := 1.5) -> void:

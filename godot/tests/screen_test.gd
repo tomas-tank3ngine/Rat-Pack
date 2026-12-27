@@ -235,7 +235,10 @@ func part_first() -> void:
 	await picture("on_scale")
 	await tap(game.hud.serve_button)
 	await seconds(0.35)
+	check(game.hud.celebrating(), "one good cut is celebrated")
 	await picture("served")
+	await seconds(0.4)
+	await picture("confetti")
 	await play_through(0)
 	check(game.shift.cleared, "level 1 cleared")
 	await picture("cleared")
@@ -313,9 +316,15 @@ func part_touch() -> void:
 	weighs(40, "a second piece")
 	check(absi(game.shift.on_scale() - first - 40) <= 3, "joins the first on the scale")
 	await cut(12)
+	check(game.hud.falling_chunks() > 0, "patience falls off the bar")
+	await seconds(0.12)
+	await picture("patience_hit")
 	await seconds(0.7)
+	check(game.hud.falling_chunks() == 0, "and is gone again")
 	await picture("three_pieces")
 	for i in 6:
+		# More cuts than a rat would stand for.
+		game.shift.patience = game.shift.patience_total
 		await cut(15)
 		await seconds(0.3)
 	await seconds(0.5)
@@ -324,6 +333,7 @@ func part_touch() -> void:
 	check(game.shift.can_serve() and game.shift.served_count == 0, "and the rat is still waiting")
 	var all: int = game.shift.on_scale()
 	await seconds(0.6)
+	game.shift.patience = game.shift.patience_total
 	await tap(game.hud.bin_button)
 	check(game.shift.pile.is_empty() and game.shift.wasted == all and game.shop.pile == null, "bin takes the lot")
 	check(is_equal_approx(game.shift.stars, 2.75), "costs a quarter star")
@@ -359,7 +369,7 @@ func part_lose() -> void:
 	await open_level(1)
 	await rat_waiting()
 	await seconds(40.2)
-	check(game.shift.lost == 1, "a rat gives up")
+	check(game.shift.lost == 1 and not game.hud.celebrating(), "a rat gives up")
 	await picture("gave_up")
 	var rats := 0
 	while not game.shift.over() and rats < 9:
@@ -373,6 +383,7 @@ func part_lose() -> void:
 		await tap(game.hud.serve_button)
 		await seconds(0.3)
 		if rats == 0:
+			check(not game.hud.celebrating(), "one bad cut is not celebrated")
 			await picture("terrible")
 		rats += 1
 	await seconds(2.2)

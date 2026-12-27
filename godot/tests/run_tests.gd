@@ -286,6 +286,58 @@ func test_the_cheese_never_runs_out() -> void:
 		topping.bin()
 
 
+func test_every_cut_costs_patience() -> void:
+	var shift := at_counter()
+	var hits: Array = []
+	shift.patience_hit.connect(func(before: float, after: float) -> void: hits.append([before, after]))
+	near(shift.patience_left(), 1.0, "full to start with")
+	take(shift, 40)
+	near(shift.patience_left(), 0.8, "the first cut takes a fifth")
+	take(shift, 10)
+	near(shift.patience_left(), 0.6, "however small the cut, so does the next")
+	same(hits.size(), 2, "and says so each time")
+	near(hits[1][0], 0.8, "from here")
+	near(hits[1][1], 0.6, "to here")
+	shift.cut(PackedVector2Array([Vector2(0.5, 0), Vector2.ZERO]))
+	near(shift.patience_left(), 0.6, "a line that cuts nothing is free")
+	shift.serve()
+	wait_for_rat(shift)
+	near(shift.patience_left(), 1.0, "the next rat starts afresh")
+
+
+func test_a_cut_always_leaves_a_moment_to_serve() -> void:
+	var shift := at_counter()
+	for i in 10:
+		take(shift, 5)
+	check(shift.can_serve(), "a cut never sends the rat away by itself")
+	near(shift.patience, Shift.LAST_CHANCE, "there's just time to serve")
+	run(shift, 1.0)
+	take(shift, 5)
+	near(shift.patience, Shift.LAST_CHANCE - 1.0, "and cutting doesn't win any more")
+	run(shift, Shift.LAST_CHANCE)
+	same(shift.lost, 1, "then it goes")
+
+
+## The point of it: shaving off slivers until the scale is level has to run out of time.
+func test_chipping_away_does_not_pay() -> void:
+	for level in [1, 2, 3]:
+		var shift := at_counter(level)
+		var cuts := 0
+		while shift.can_serve() and cuts < 30:
+			take(shift, shift.order.grams / 8.0)
+			cuts += 1
+			run(shift, 2.0)
+		check(cuts <= 5, "level %d: %d slivers before the rat left" % [level, cuts])
+		same(shift.lost, 1, "level %d: without its cheese" % level)
+		var quick := at_counter(level)
+		run(quick, 6.0)
+		take(quick, quick.order.grams * 0.8)
+		run(quick, 2.0)
+		take(quick, quick.order.grams * 0.2)
+		run(quick, 2.0)
+		check(quick.can_serve(), "level %d: one top-up is fine" % level)
+
+
 func test_no_cutting_without_a_rat() -> void:
 	var shift := Shift.new(1, Tuning.new(), 1)
 	check(not take(shift, 50), "nobody at the counter yet")
@@ -538,6 +590,10 @@ func test_tuning_resets_and_saves() -> void:
 	tuning.set("patience", 2.0)
 	var shift := Shift.new(1, tuning, 1)
 	near(shift.patience_total, 80.0, "patience slider works")
+	tuning.set("cut_cost", 0.0)
+	wait_for_rat(shift)
+	take(shift, 30)
+	near(shift.patience_left(), 1.0, "so does the cost of a cut")
 
 
 # --- the models -------------------------------------------------------------

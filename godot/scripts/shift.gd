@@ -5,6 +5,8 @@ extends RefCounted
 
 signal rat_came
 signal was_cut(piece: Dictionary, rest: PackedVector2Array)
+## A cut used up some patience. Both are shares of a full bar.
+signal patience_hit(before: float, after: float)
 signal served(result: Dictionary)
 signal gave_up
 signal binned(grams: int)
@@ -16,6 +18,8 @@ enum State { ARRIVING, WAITING, LEAVING, OVER }
 const MAX_STARS := 5.0
 const ARRIVE_TIME := 1.1
 const LEAVE_TIME := 1.7
+## A cut never takes the last of the patience: there are always this many seconds to serve it.
+const LAST_CHANCE := 1.5
 ## Cheese never runs out. The smaller part of a cut goes on the scale, so there must be over twice
 ## what's still missing. This many slices over, so that half of what's left is never the answer.
 const SPARE := 2
@@ -156,7 +160,8 @@ func left(cheese: String) -> float:
 	return CutMath.grams(shapes[cheese], cheese)
 
 
-## Cuts the chosen cheese along a drawn line and adds the piece to the scale. The turn goes on.
+## Cuts the chosen cheese along a drawn line and adds the piece to the scale. The turn goes on, but
+## every cut costs patience, so chipping away until the scale is level doesn't pay.
 ## False if the line doesn't get across.
 func cut(line: PackedVector2Array) -> bool:
 	if not can_cut():
@@ -169,8 +174,16 @@ func cut(line: PackedVector2Array) -> bool:
 	var piece := {"cheese": chosen, "shape": parts.piece, "grams": roundi(CutMath.grams(parts.piece, chosen))}
 	pile.append(piece)
 	was_cut.emit(piece, parts.rest)
+	_use_patience()
 	_swap_small_wheels()
 	return true
+
+
+func _use_patience() -> void:
+	var before := patience_left()
+	patience = maxf(patience - tuning.cut_cost * patience_total, minf(patience, LAST_CHANCE))
+	if patience_left() < before:
+		patience_hit.emit(before, patience_left())
 
 
 func serve() -> bool:

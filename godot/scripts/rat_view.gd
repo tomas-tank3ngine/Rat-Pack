@@ -8,6 +8,8 @@ var shape := Node3D.new()
 var fidget := 0.0
 var _time := 0.0
 var _walking := false
+## 1 when it has just been annoyed, then fades.
+var _flinch := 0.0
 
 
 func _init(which: int) -> void:
@@ -25,6 +27,14 @@ func _process(delta: float) -> void:
 	shape.scale.y = 1.0 + sin(_time * (3.0 + fidget * 9.0)) * (0.012 + fidget * 0.012)
 	shape.rotation.x = sin(_time * 11.0) * 0.06 if _walking else sin(_time * 14.0) * 0.03 * maxf(fidget - 0.6, 0.0) / 0.4
 	shape.position.y = hop
+	_flinch = move_toward(_flinch, 0.0, delta * 2.5)
+	shape.scale.y -= 0.09 * _flinch
+	shape.rotation.z = sin(_time * 46.0) * 0.07 * _flinch
+
+
+## A cross little shudder.
+func flinch() -> void:
+	_flinch = 1.0
 
 
 func come(seconds: float) -> void:
@@ -37,9 +47,11 @@ func come(seconds: float) -> void:
 	tween.tween_callback(func() -> void: _walking = false)
 
 
-## Points off: 0 is delighted and 4 is furious. Then it walks off.
-func react(points: int, seconds: float) -> void:
+## Points off: 0 is delighted and 4 is furious. Then it walks off. With `twirl` it spins as it jumps.
+func react(points: int, seconds: float, twirl := false) -> void:
 	fidget = 0.0
+	if twirl:
+		create_tween().tween_property(self, "rotation:y", TAU, 0.28 if points else 0.56).set_trans(Tween.TRANS_SINE)
 	var tween := create_tween()
 	if points <= 1:
 		for i in 2 if points == 0 else 1:

@@ -82,6 +82,10 @@ def sounds():
     save("wheel", mix(.4, (.12, ring(110, .28, WOOD, 18)), (.12, noise(.08, 30) * e(.08, 50))), .7)
     save("win", mix(1.7, *[(at, pluck(n, .8)) for at, n in ((0, 67), (.13, 72), (.26, 76), (.39, 79), (.62, 76), (.75, 84), (.75, 72), (.75, 79))]), .55)
     save("lose", mix(1.5, *[(i * .24, pluck(n, .8)) for i, n in enumerate((67, 66, 65, 60))]), .5)
+    # A cross little "hmph".
+    save("huff", mix(.2, (0, chirp(880, 560, .07)), (.08, chirp(720, 430, .11) * (1 + .6 * np.sin(2 * np.pi * 42 * t(.11))))), .3)
+    save("one_cut", mix(1.5, *[(i * .06, pluck(n, .5) * .7) for i, n in enumerate((67, 72, 76, 79, 84))],
+        *[(.34, pluck(n, 1)) for n in (72, 76, 79, 84)], *[(.34 + i * .09, ring(hz(n), .7, BELL, 6) * .3) for i, n in enumerate((96, 100, 103, 108))]), .55)
 
 
 def reed(note, seconds):

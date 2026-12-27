@@ -9,6 +9,7 @@ const VERSION := 1
 ## name: [default, least, most, step]
 const SLIDERS := {
 	"patience": [1.0, 0.5, 3.0, 0.05],
+	"cut_cost": [0.2, 0.0, 0.5, 0.05],
 	"start_stars": [3.0, 1.0, 5.0, 0.25],
 	"bin_cost": [0.25, 0.0, 1.0, 0.25],
 	"one_cut_bonus": [0.25, 0.0, 1.0, 0.25],
@@ -19,6 +20,8 @@ const SLIDERS := {
 
 ## Multiplies how long every rat waits.
 var patience: float = 1.0
+## The share of a full patience bar that each cut uses up.
+var cut_cost: float = 0.2
 var start_stars: float = 3.0
 var bin_cost: float = 0.25
 ## For a good weight in a single cut.

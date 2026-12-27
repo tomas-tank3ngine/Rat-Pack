@@ -4,7 +4,7 @@ extends Node
 
 const SWIPE := 140.0
 ## Goes up when the rules change enough that players should read them again.
-const HOW_TO := 3
+const HOW_TO := 4
 const RESULT_DELAY := 1.9
 
 var tuning := Tuning.new()
@@ -140,7 +140,7 @@ func show_how_to() -> void:
 	var made := Card.new().title("How to play")
 	made.say("A rat asks for some cheese by weight.")
 	made.say("Draw a line right across the cheese and lift your finger. The smaller part goes on the scale.")
-	made.say("Too little? Cut some more. There's always more cheese.")
+	made.say("Too little? Cut some more, but every cut uses up the rat's patience.")
 	made.say("Level is spot on. Cheese side down is too much.")
 	made.say("Get it in one cut for bonus stars!", 48, Color("c07a00"))
 	made.say("Serve when you're happy with it. Or pay ¼ star to bin it all and start over.")
@@ -244,6 +244,7 @@ func start(level: int) -> void:
 	shift = Shift.new(level, tuning, next_seed.call())
 	shift.rat_came.connect(_rat_came)
 	shift.was_cut.connect(_was_cut)
+	shift.patience_hit.connect(_patience_hit)
 	shift.served.connect(_served)
 	shift.gave_up.connect(_gave_up)
 	shift.binned.connect(_binned)
@@ -300,6 +301,14 @@ func _was_cut(piece: Dictionary, rest: PackedVector2Array) -> void:
 	get_tree().create_timer(Shop.FLIGHT).timeout.connect(sounds.play.bind("clink"))
 
 
+func _patience_hit(before: float, after: float) -> void:
+	hud.hit_patience(before, after)
+	if shop.rat:
+		shop.rat.flinch()
+	# After the chop, so both can be heard.
+	get_tree().create_timer(0.13).timeout.connect(sounds.play.bind("huff"))
+
+
 func serve() -> void:
 	if shift and not paused:
 		shift.serve()
@@ -312,7 +321,7 @@ func bin() -> void:
 
 func _served(result: Dictionary) -> void:
 	shop.give_pile()
-	shop.send_rat(result.points, Shift.LEAVE_TIME)
+	shop.send_rat(result.points, Shift.LEAVE_TIME, result.one_cut)
 	hud.hide_order()
 	var color: Color = [Look.GREEN, Look.GREEN, Look.CHEESE, Look.RED, Look.RED][result.points]
 	var name: String = Hud.RATS[shift.order.rat]
@@ -326,6 +335,11 @@ func _served(result: Dictionary) -> void:
 	if result.bonus > 0.0:
 		detail += ", with the one-cut bonus"
 	hud.toast(title, detail, color)
+	if result.one_cut:
+		hud.celebrate()
+		sounds.play("one_cut")
+		sounds.buzz(120)
+		return
 	sounds.play("perfect" if result.points == 0 else ("sad" if result.points >= 3 else "happy"))
 	sounds.buzz(60 if result.points >= 3 else 20)
 
