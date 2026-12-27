@@ -3,6 +3,8 @@ extends Node
 ## The rules live in shift.gd, and the shop is drawn by shop.gd.
 
 const SWIPE := 140.0
+## Goes up when the rules change enough that players should read them again.
+const HOW_TO := 3
 const RESULT_DELAY := 1.9
 
 var tuning := Tuning.new()
@@ -56,7 +58,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit.call_deferred()
 	show_map()
-	if not profile.taught_drawing:
+	if profile.taught < HOW_TO:
 		show_how_to()
 
 
@@ -129,7 +131,7 @@ func show_intro(level: int) -> void:
 func show_how_to() -> void:
 	var from_level := shift != null
 	var done := func() -> void:
-		profile.taught_drawing = true
+		profile.taught = HOW_TO
 		profile.save()
 		if from_level:
 			show_pause()
@@ -137,11 +139,11 @@ func show_how_to() -> void:
 			close_card()
 	var made := Card.new().title("How to play")
 	made.say("A rat asks for some cheese by weight.")
-	made.say("Draw a line right across the cheese, any shape you like. Lift your finger to cut.")
-	made.say("The smaller part goes on the scale.")
-	made.say("Changed your mind? Lift before the line gets across.")
-	made.say("The scale shows how close you are. Level is spot on. Cheese side down is too much.")
-	made.say("Serve it, or bin it for ¼ star and cut again.")
+	made.say("Draw a line right across the cheese and lift your finger. The smaller part goes on the scale.")
+	made.say("Too little? Cut some more. There's always more cheese.")
+	made.say("Level is spot on. Cheese side down is too much.")
+	made.say("Get it in one cut for bonus stars!", 48, Color("c07a00"))
+	made.say("Serve when you're happy with it. Or pay ¼ star to bin it all and start over.")
 	made.button("Got it", Look.GREEN, done)
 	made.on_back = done
 	_open(made)
@@ -241,6 +243,7 @@ func start(level: int) -> void:
 	hud.visible = true
 	shift = Shift.new(level, tuning, next_seed.call())
 	shift.rat_came.connect(_rat_came)
+	shift.was_cut.connect(_was_cut)
 	shift.served.connect(_served)
 	shift.gave_up.connect(_gave_up)
 	shift.binned.connect(_binned)
@@ -287,11 +290,14 @@ func choose(cheese: String) -> void:
 
 
 func cut(line: PackedVector2Array) -> void:
-	if shift.cut(line):
-		shop.cut(shift.piece.cheese, shift.piece.shape, shift.shapes[shift.piece.cheese])
-		sounds.play("chop")
-		sounds.buzz(25)
-		get_tree().create_timer(0.36).timeout.connect(sounds.play.bind("clink"))
+	shift.cut(line)
+
+
+func _was_cut(piece: Dictionary, rest: PackedVector2Array) -> void:
+	shop.cut(piece.cheese, piece.shape, rest)
+	sounds.play("chop")
+	sounds.buzz(25)
+	get_tree().create_timer(Shop.FLIGHT).timeout.connect(sounds.play.bind("clink"))
 
 
 func serve() -> void:
@@ -305,7 +311,7 @@ func bin() -> void:
 
 
 func _served(result: Dictionary) -> void:
-	shop.give_piece()
+	shop.give_pile()
 	shop.send_rat(result.points, Shift.LEAVE_TIME)
 	hud.hide_order()
 	var color: Color = [Look.GREEN, Look.GREEN, Look.CHEESE, Look.RED, Look.RED][result.points]
@@ -313,15 +319,19 @@ func _served(result: Dictionary) -> void:
 	var title: String = result.rating + "!"
 	if result.points == 0 and name == "Ronny":
 		title = "Ronny-licious!"
-	var detail := "You cut %d g. %s wanted %d g.\n%s" % [result.cut_grams, name, result.asked_grams, Look.star_change(result.stars)]
-	if not result.right_cheese:
-		detail = "That was %s, not something %s.\n%s" % [Cheeses.ALL[result.cheese].name, Cheeses.ALL[shift.order.cheese].flavour, Look.star_change(result.stars)]
+	var detail := "You cut %d g. %s wanted %d g." % [result.cut_grams, name, result.asked_grams]
+	if result.wrong_cheese:
+		detail = "You put %s in. %s asked for %s." % [Cheeses.ALL[result.wrong_cheese].name, name, Cheeses.ALL[shift.order.cheese].flavour]
+	detail += "\n" + Look.star_change(result.stars)
+	if result.bonus > 0.0:
+		detail += ", with the one-cut bonus"
 	hud.toast(title, detail, color)
 	sounds.play("perfect" if result.points == 0 else ("sad" if result.points >= 3 else "happy"))
 	sounds.buzz(60 if result.points >= 3 else 20)
 
 
 func _gave_up() -> void:
+	shop.bin_pile()
 	shop.send_rat(4, Shift.LEAVE_TIME)
 	hud.hide_order()
 	hud.toast("Too slow!", "%s gave up.\n%s" % [Hud.RATS[shift.order.rat], Look.star_change(-tuning.give_up_cost)], Look.RED)
@@ -330,7 +340,7 @@ func _gave_up() -> void:
 
 
 func _binned(_grams: int) -> void:
-	shop.bin_piece()
+	shop.bin_pile()
 	hud.toast("Wasted", Look.star_change(-tuning.bin_cost), Look.PAPER, 0.5)
 	sounds.play("bin")
 
@@ -372,7 +382,7 @@ func _show_result(ended: Shift, game_finished: bool) -> void:
 	made.add(tally)
 	if not ended.cleared:
 		made.say("You need 3 stars to clear the level." if ended.stars > 0.0 else "You ran out of stars.")
-	made.say("Rats served: %d\nPerfect cuts: %d\nRats who gave up: %d\nCheese wasted: %d g" % [ended.served_count, ended.perfect, ended.lost, ended.wasted], 46, Look.SOFT)
+	made.say("Rats served: %d\nPerfect weights: %d\nOne-cut bonuses: %d\nRats who gave up: %d\nCheese wasted: %d g" % [ended.served_count, ended.perfect, ended.one_cuts, ended.lost, ended.wasted], 46, Look.SOFT)
 	if game_finished:
 		made.button("Close up shop", Look.GREEN, show_ending)
 		made.on_back = show_ending

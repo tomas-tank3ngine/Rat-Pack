@@ -4,6 +4,7 @@ extends RefCounted
 ## Knows nothing about drawing or touch, so tests can play it.
 
 signal rat_came
+signal was_cut(piece: Dictionary, rest: PackedVector2Array)
 signal served(result: Dictionary)
 signal gave_up
 signal binned(grams: int)
@@ -15,11 +16,11 @@ enum State { ARRIVING, WAITING, LEAVING, OVER }
 const MAX_STARS := 5.0
 const ARRIVE_TIME := 1.1
 const LEAVE_TIME := 1.7
-## The smaller part of a cut goes on the scale, so a cheese needs over twice the order to be
-## able to fill it. This many slices over, so that half of what's left is never the answer.
+## Cheese never runs out. The smaller part of a cut goes on the scale, so there must be over twice
+## what's still missing. This many slices over, so that half of what's left is never the answer.
 const SPARE := 2
-## The least worth keeping of a cheese nobody has asked for, in slices.
-const SCRAPS := 4
+## Any less than this many slices is a scrap, and gets swapped for a whole wheel.
+const SCRAPS := 10
 
 var level: int
 var info: Dictionary
@@ -39,11 +40,13 @@ var patience_total := 0.0
 var chosen := ""
 ## The outline of what's left of each cheese.
 var shapes := {}
-## What's on the scale: {} or {"cheese", "shape", "grams"}.
-var piece := {}
+## The pieces on the scale, each {"cheese", "shape", "grams"}, in the order they were cut.
+var pile: Array[Dictionary] = []
 
 var served_count := 0
 var perfect := 0
+## Rats served well from a single cut.
+var one_cuts := 0
 var lost := 0
 var wasted := 0
 
@@ -125,17 +128,20 @@ func can_serve() -> bool:
 
 
 func can_cut() -> bool:
-	return can_serve() and piece.is_empty()
+	return can_serve()
 
 
 func patience_left() -> float:
 	return patience / patience_total
 
 
+## Grams on the scale, all pieces together.
+func on_scale() -> int:
+	return pile.reduce(func(sum: int, piece: Dictionary) -> int: return sum + piece.grams, 0)
+
+
 func balance() -> float:
-	if piece.is_empty():
-		return -1.0
-	return CutMath.balance(piece.grams, order.grams)
+	return CutMath.balance(on_scale(), order.grams)
 
 
 func choose(cheese: String) -> bool:
@@ -150,7 +156,8 @@ func left(cheese: String) -> float:
 	return CutMath.grams(shapes[cheese], cheese)
 
 
-## Cuts the chosen cheese along a drawn line. False if the line doesn't get across.
+## Cuts the chosen cheese along a drawn line and adds the piece to the scale. The turn goes on.
+## False if the line doesn't get across.
 func cut(line: PackedVector2Array) -> bool:
 	if not can_cut():
 		return false
@@ -159,18 +166,23 @@ func cut(line: PackedVector2Array) -> bool:
 		return false
 	shapes[chosen] = parts.rest
 	# Whole grams, so what the player is told is exactly what is judged.
-	piece = {"cheese": chosen, "shape": parts.piece, "grams": roundi(CutMath.grams(parts.piece, chosen))}
+	var piece := {"cheese": chosen, "shape": parts.piece, "grams": roundi(CutMath.grams(parts.piece, chosen))}
+	pile.append(piece)
+	was_cut.emit(piece, parts.rest)
+	_swap_small_wheels()
 	return true
 
 
 func serve() -> bool:
-	if not can_serve() or piece.is_empty():
+	if not can_serve() or pile.is_empty():
 		return false
-	var result := Scoring.judge(order, piece.cheese, piece.grams)
-	piece = {}
+	var result := Scoring.judge(order, pile, tuning.one_cut_bonus)
+	pile.clear()
 	served_count += 1
 	if result.points == 0:
 		perfect += 1
+	if result.one_cut:
+		one_cuts += 1
 	_add_stars(result.stars)
 	state = State.LEAVING
 	_clock = 0.0
@@ -179,23 +191,26 @@ func serve() -> bool:
 	return true
 
 
+## Clears the scale for some of your stars. The same rat keeps waiting.
 func bin() -> bool:
-	if over() or piece.is_empty():
+	if not can_serve() or pile.is_empty():
 		return false
-	var grams: int = piece.grams
+	var grams := on_scale()
 	wasted += grams
-	piece = {}
+	pile.clear()
 	_add_stars(-tuning.bin_cost)
 	binned.emit(grams)
 	if stars <= 0.0:
 		_end(false)
-	elif can_serve():
+	else:
 		_swap_small_wheels()
 	return true
 
 
 func _lose_the_rat() -> void:
 	lost += 1
+	wasted += on_scale()
+	pile.clear()
 	_add_stars(-tuning.give_up_cost)
 	state = State.LEAVING
 	_clock = 0.0
@@ -222,11 +237,12 @@ func _end(won: bool) -> void:
 
 ## Swaps any cheese that's too small to be useful.
 func _swap_small_wheels() -> void:
-	if not piece.is_empty():
-		return
+	var missing := maxi(order.grams - on_scale(), 0)
 	for cheese in shapes:
 		var slice: int = Cheeses.ALL[cheese].slice_grams
-		var needed: int = order.grams * 2 + SPARE * slice if cheese == order.cheese else SCRAPS * slice
+		var needed := SCRAPS * slice
+		if cheese == order.cheese:
+			needed = maxi(needed, missing * 2 + SPARE * slice)
 		if left(cheese) < needed:
 			shapes[cheese] = CutMath.wheel()
 			fresh_wheel.emit(cheese)

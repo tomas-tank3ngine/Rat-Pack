@@ -8,6 +8,9 @@ const WHEEL_PLACE := Vector3(0, 0.12, 0.12)
 ## The board leans towards the player, so the wheel reads as a circle.
 const BOARD_LEAN := deg_to_rad(20.0)
 const APART := 1.55
+const FLIGHT := 0.38
+## The tallest a pile on the scale can get.
+const PILE_HIGH := 0.42
 ## Heights on a screen 1080 wide.
 const ORDER_HIGH := 380.0
 const BUTTONS_HIGH := 360.0
@@ -18,7 +21,8 @@ var camera := Camera3D.new()
 var weigher: ScaleView
 var wheels := {}
 var rat: RatView
-var piece: Node3D
+## The cheese on the scale.
+var pile: Node3D
 var _row := Node3D.new()
 var _crumbs := CPUParticles3D.new()
 
@@ -143,7 +147,7 @@ func set_cheeses(cheeses: Array) -> void:
 		wheel.rotation.x = BOARD_LEAN
 		_row.add_child(wheel)
 		wheels[cheeses[i]] = wheel
-	clear_piece()
+	clear_scale()
 	if rat:
 		rat.queue_free()
 		rat = null
@@ -173,54 +177,81 @@ func send_rat(points: int, seconds: float) -> void:
 		rat = null
 
 
-## Takes a part off the cheese and flies it over to the scale.
+## Takes a part off the cheese and flies it over to join what's on the scale.
 func cut(cheese: String, part: PackedVector2Array, rest: PackedVector2Array) -> void:
-	clear_piece()
+	if not is_instance_valid(pile):
+		pile = Node3D.new()
+		weigher.holder.add_child(pile)
 	var wheel: WheelView = wheels[cheese]
-	piece = wheel.make_piece(part)
-	piece.set_meta("cheese", cheese)
+	var here := wheel.make_piece(part)
 	wheel.set_shape(rest)
-	weigher.holder.add_child(piece)
-	var from: Transform3D = piece.get_meta("from")
+	pile.set_meta("cheese", cheese)
+	pile.add_child(here)
+	_stack()
+	var from: Transform3D = here.get_meta("from")
 	crumble(from.origin + Vector3(0, 0.2, 0), cheese)
-	var here := piece
-	var start_turn := from.basis.orthonormalized()
-	var end_size := weigher.holder.global_basis.get_scale().x * ScaleView.PIECE_SIZE
+	var start_turn := from.basis.orthonormalized().get_rotation_quaternion()
 	var fly := func(t: float) -> void:
 		if not is_instance_valid(here):
 			return
-		var end := weigher.holder.global_position
-		var at := from.origin.lerp(end, t) + Vector3.UP * sin(t * PI) * 0.35
-		var size := lerpf(1.0, end_size, t)
-		here.global_transform = Transform3D(Basis(start_turn.get_rotation_quaternion().slerp(Quaternion.IDENTITY, t)).scaled(Vector3.ONE * size), at)
+		# Aims for its place on the scale wherever that is by now, since the pan is moving.
+		var end: Transform3D = here.get_parent().global_transform * (here.get_meta("spot") as Transform3D)
+		var at := from.origin.lerp(end.origin, t) + Vector3.UP * sin(t * PI) * 0.35
+		var turn := start_turn.slerp(end.basis.get_rotation_quaternion(), t)
+		here.global_transform = Transform3D(Basis(turn).scaled(Vector3.ONE * lerpf(1.0, end.basis.get_scale().x, t)), at)
 	fly.call(0.0)
 	var tween := create_tween()
-	tween.tween_method(fly, 0.0, 1.0, 0.38).set_trans(Tween.TRANS_SINE)
+	tween.tween_method(fly, 0.0, 1.0, FLIGHT).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(here):
+			here.set_meta("landed", true)
+			here.transform = here.get_meta("spot"))
 
 
-func clear_piece() -> void:
-	if is_instance_valid(piece):
-		piece.queue_free()
-	piece = null
+## Gives each piece its place, one on top of another. A tall pile is squeezed together, so it never
+## reaches the arm of the scale.
+func _stack() -> void:
+	var tall := 0.0
+	for piece in pile.get_children():
+		tall += piece.get_meta("thick") * ScaleView.PIECE_SIZE
+	var squeeze := minf(1.0, PILE_HIGH / tall)
+	var height := 0.0
+	for i in pile.get_child_count():
+		var piece := pile.get_child(i) as Node3D
+		var thick: float = piece.get_meta("thick") * ScaleView.PIECE_SIZE
+		var turn := Basis(Vector3.UP, i * 0.5) * (piece.get_meta("lie") as Basis)
+		turn = turn.scaled(Vector3.ONE * ScaleView.PIECE_SIZE)
+		# The middle of the piece goes to the middle of its place.
+		var at := Vector3(0, (height + thick / 2.0) * squeeze, 0) - turn * Vector3(0, WheelView.TOP / 2.0, 0)
+		piece.set_meta("spot", Transform3D(turn, at))
+		height += thick
+		if piece.has_meta("landed"):
+			create_tween().tween_property(piece, "position", at, 0.2)
 
 
-## Hands the piece to the rat.
-func give_piece() -> void:
+func clear_scale() -> void:
+	if is_instance_valid(pile):
+		pile.queue_free()
+	pile = null
+
+
+## Hands everything on the scale to the rat.
+func give_pile() -> void:
 	_throw(RAT_PLACE + Vector3(0, 0.55, 0.15), 0.3, 0.4)
 
 
-## Drops the piece off the side of the counter.
-func bin_piece() -> void:
-	if is_instance_valid(piece):
-		crumble(piece.global_position, piece.get_meta("cheese"))
+## Drops everything on the scale off the side of the counter.
+func bin_pile() -> void:
+	if is_instance_valid(pile):
+		crumble(pile.global_position, pile.get_meta("cheese"))
 	_throw(Vector3(-1.5, -0.6, -0.4), 0.35, 1.0)
 
 
 func _throw(to: Vector3, seconds: float, size: float) -> void:
-	if not is_instance_valid(piece):
+	if not is_instance_valid(pile):
 		return
-	var going := piece
-	piece = null
+	var going := pile
+	pile = null
 	going.reparent(self)
 	var from := going.global_position
 	var scale_now := going.scale

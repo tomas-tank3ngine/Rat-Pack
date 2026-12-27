@@ -128,8 +128,8 @@ func cut(grams: float) -> void:
 
 
 func weighs(grams: float, what: String) -> void:
-	var got: Variant = game.shift.piece.get("grams")
-	check(got != null and absf(got - grams) <= 3.0, "%s: got %s, wanted %s" % [what, got, grams])
+	var got: int = game.shift.pile[-1].grams if game.shift.pile else 0
+	check(absf(got - grams) <= 3.0, "%s: got %s, wanted %s" % [what, got, grams])
 
 
 func rat_waiting() -> void:
@@ -151,7 +151,7 @@ func begin(taught := true) -> void:
 	DirAccess.remove_absolute(Tuning.PATH)
 	var saved := Profile.new()
 	DirAccess.remove_absolute(saved.path)
-	saved.taught_drawing = taught
+	saved.taught = 99 if taught else 0
 	if part == "ending":
 		for level in range(1, 9):
 			saved.record(level, 2)
@@ -210,7 +210,7 @@ func part_first() -> void:
 	await press("Open the shop")
 	await seconds(0.6)
 	await cut(50)
-	check(game.shift.piece.is_empty(), "can't cut before the rat arrives")
+	check(game.shift.pile.is_empty(), "can't cut before the rat arrives")
 	await rat_waiting()
 	await seconds(0.5)
 	await picture("order")
@@ -222,7 +222,7 @@ func part_first() -> void:
 	await touch(1, Vector2(540, 700), true)
 	await touch(1, Vector2(540, 700), false)
 	await lift(line[1])
-	check(game.shift.piece.is_empty(), "nor does lifting there")
+	check(game.shift.pile.is_empty(), "nor does lifting there")
 	await draw(line)
 	check(wheel().ready_to_cut, "right across is ready to cut")
 	await picture("drawing")
@@ -250,7 +250,7 @@ func part_first() -> void:
 func part_touch() -> void:
 	await open_level(1)
 	await rat_waiting()
-	var untouched := func() -> bool: return game.shift.piece.is_empty() and is_equal_approx(game.shift.left("gouda"), 320.0)
+	var untouched := func() -> bool: return game.shift.pile.is_empty() and is_equal_approx(game.shift.left("gouda"), 320.0)
 	var across := PackedVector2Array([Vector2(-0.54, -0.1), Vector2(0.54, -0.1)])
 
 	await touch(0, spot(Vector2(0.1, 0.1)), true)
@@ -307,14 +307,27 @@ func part_touch() -> void:
 	for step in 12:
 		await drag(0, spot(Vector2(0.2, 0.54)).lerp(game.hud.serve_button.get_global_rect().get_center(), (step + 1) / 12.0))
 	await touch(0, game.hud.serve_button.get_global_rect().get_center(), false)
-	check(not game.shift.piece.is_empty() and game.shift.served_count == 0, "a line can end on a button")
-	var first: int = game.shift.piece.grams
+	check(not game.shift.pile.is_empty() and game.shift.served_count == 0, "a line can end on a button")
+	var first: int = game.shift.on_scale()
 	await cut(40)
-	check(game.shift.piece.grams == first, "only one piece at a time")
+	weighs(40, "a second piece")
+	check(absi(game.shift.on_scale() - first - 40) <= 3, "joins the first on the scale")
+	await cut(12)
+	await seconds(0.7)
+	await picture("three_pieces")
+	for i in 6:
+		await cut(15)
+		await seconds(0.3)
+	await seconds(0.5)
+	check(game.shop.pile.get_child_count() == 9, "nine pieces on the scale")
+	await picture("nine_pieces")
+	check(game.shift.can_serve() and game.shift.served_count == 0, "and the rat is still waiting")
+	var all: int = game.shift.on_scale()
 	await seconds(0.6)
 	await tap(game.hud.bin_button)
-	check(game.shift.piece.is_empty() and game.shift.wasted == first, "bin")
+	check(game.shift.pile.is_empty() and game.shift.wasted == all and game.shop.pile == null, "bin takes the lot")
 	check(is_equal_approx(game.shift.stars, 2.75), "costs a quarter star")
+	check(game.shift.can_cut(), "and the same rat waits on")
 	await seconds(0.25)
 	await picture("binned")
 	await seconds(1.0)

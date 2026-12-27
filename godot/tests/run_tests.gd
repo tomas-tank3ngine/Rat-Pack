@@ -184,42 +184,106 @@ func test_scale_balance() -> void:
 
 # --- scoring ----------------------------------------------------------------
 
+func on_scale(cheese: String, weights: Array) -> Array:
+	return weights.map(func(grams: int) -> Dictionary: return {"cheese": cheese, "grams": grams})
+
+
 func test_scoring_table() -> void:
 	var order := {"cheese": "gouda", "slices": 8, "grams": 80}
-	var wanted := [["Perfect", 0.5], ["Good", 0.25], ["OK", 0.0], ["Bad", -0.25], ["Terrible", -0.5]]
+	# Rating, stars when built up from several cuts, stars from a single cut.
+	var wanted := [["Perfect", 0.25, 0.5], ["Good", 0.0, 0.25], ["OK", 0.0, 0.0], ["Bad", -0.25, -0.25], ["Terrible", -0.5, -0.5]]
 	# Grams off, and the row it should land on. Gouda moves down a row every 10 g.
 	for row: Array in [[0, 0], [4, 0], [5, 1], [14, 1], [15, 2], [24, 2], [25, 3], [34, 3], [35, 4], [70, 4]]:
 		for way in [-1, 1]:
-			var got := Scoring.judge(order, "gouda", 80 + row[0] * way)
-			same(got.points, row[1], "%d g off" % row[0])
-			same(got.rating, wanted[row[1]][0], "rating")
-			near(got.stars, wanted[row[1]][1], "stars")
-	same(Scoring.judge({"cheese": "parmesan", "slices": 8, "grams": 160}, "parmesan", 169).points, 0, "heavier cheese gets more room")
+			var grams: int = 80 + row[0] * way
+			var one := Scoring.judge(order, on_scale("gouda", [grams]), 0.25)
+			var many := Scoring.judge(order, on_scale("gouda", [grams - 5, 3, 2]), 0.25)
+			for got: Dictionary in [one, many]:
+				same(got.points, row[1], "%d g off" % row[0])
+				same(got.rating, wanted[row[1]][0], "rating")
+				same(got.cut_grams, grams, "all the pieces together")
+			near(many.stars, wanted[row[1]][1], "stars for several cuts, %d g off" % row[0])
+			near(one.stars, wanted[row[1]][2], "stars for one cut, %d g off" % row[0])
+			near(one.stars - many.stars, one.bonus, "the bonus is told apart")
+			near(many.bonus, 0.0, "no bonus for several")
+	var heavy := {"cheese": "parmesan", "slices": 8, "grams": 160}
+	same(Scoring.judge(heavy, on_scale("parmesan", [169]), 0.25).points, 0, "heavier cheese gets more room")
 
 
 func test_wrong_cheese() -> void:
 	var order := {"cheese": "gouda", "slices": 12, "grams": 120}
-	var got := Scoring.judge(order, "cheddar", 120)
-	same(got.right_cheese, false, "knows it's the wrong one")
+	var got := Scoring.judge(order, on_scale("cheddar", [120]), 0.25)
+	same(got.wrong_cheese, "cheddar", "knows which one is wrong")
 	same(got.points, 2, "right weight, wrong cheese")
-	same(got.cut_grams, 120, "grams")
-	same(Scoring.judge(order, "cheddar", 15).points, 4, "wrong in every way")
+	near(got.bonus, 0.0, "no bonus for that")
+	same(Scoring.judge(order, on_scale("cheddar", [15]), 0.25).points, 4, "wrong in every way")
+	var mixed := Scoring.judge(order, on_scale("gouda", [100]) + on_scale("cheddar", [20]), 0.25)
+	same(mixed.wrong_cheese, "cheddar", "one wrong piece spoils it")
+	same(mixed.points, 2, "as much as all of it")
+	same(Scoring.judge(order, on_scale("gouda", [120]), 0.25).wrong_cheese, "", "nothing wrong")
 
 
 # --- a level ----------------------------------------------------------------
 
-func test_one_piece_at_a_time() -> void:
+func test_pieces_add_up_on_the_scale() -> void:
 	var shift := at_counter()
-	check(take(shift, 53), "first cut")
-	close_to(shift.piece.grams, 53, 1, "weighed to the gram")
-	near(shift.piece.grams, roundf(shift.piece.grams), "in whole grams")
-	close_to(shift.left("gouda"), 267, 1, "comes off the wheel")
-	var left := shift.left("gouda")
-	check(not take(shift, 50), "second cut is refused")
-	near(shift.left("gouda"), left, "and takes nothing")
-	check(shift.serve(), "serve")
+	check(take(shift, 33), "first cut")
+	close_to(shift.on_scale(), 33, 1, "weighed to the gram")
+	var first := shift.on_scale()
+	check(take(shift, 21), "cut a bit more")
+	close_to(shift.on_scale(), first + 21, 1, "added to what was there")
+	same(shift.pile.size(), 2, "two pieces")
+	near(shift.balance(), CutMath.balance(shift.on_scale(), shift.order.grams), "the scale weighs them together")
+	same(shift.state, Shift.State.WAITING, "cutting never ends the turn")
+	check(shift.serve(), "serving does")
+	same(shift.state, Shift.State.LEAVING, "the rat goes")
+	check(shift.pile.is_empty(), "with all of it")
 	check(not shift.serve(), "nothing left to serve")
 	check(not shift.bin(), "or bin")
+
+
+func test_one_cut_earns_a_bonus_and_topping_up_does_not() -> void:
+	var one := at_counter()
+	take(one, one.order.grams)
+	one.serve()
+	near(one.stars, 3.5, "perfect in one cut")
+	same(one.one_cuts, 1, "counted")
+	var two := at_counter()
+	take(two, two.order.grams - 20)
+	take(two, 20)
+	two.serve()
+	near(two.stars, 3.25, "perfect in two")
+	same(two.one_cuts, 0, "not counted")
+	same(two.perfect, 1, "still perfect")
+	var again := at_counter()
+	take(again, 20)
+	again.bin()
+	take(again, again.order.grams)
+	again.serve()
+	near(again.stars, 3.25, "a fresh start on the scale can earn it, less the cost of binning")
+
+
+func test_the_cheese_never_runs_out() -> void:
+	for level in [1, 9]:
+		var shift := at_counter(level)
+		shift.patience = 1000.0
+		shift.choose(shift.order.cheese)
+		var total := 0
+		for i in 60:
+			check(take(shift, 45), "cut %d" % i)
+			total += shift.pile[-1].grams
+		same(shift.on_scale(), total, "all on the scale")
+		check(total > Cheeses.wheel_grams(shift.order.cheese) * 2, "more than two whole wheels")
+	var topping := at_counter()
+	topping.patience = 1000.0
+	for i in 12:
+		topping.patience = 1000.0
+		while topping.on_scale() < topping.order.grams - 5:
+			var missing: int = topping.order.grams - topping.on_scale()
+			check(topping.left("gouda") > missing * 2.0, "always enough left to finish the order in one cut")
+			take(topping, minf(missing, 13.0))
+		topping.stars = 5.0
+		topping.bin()
 
 
 func test_no_cutting_without_a_rat() -> void:
@@ -231,20 +295,24 @@ func test_no_cutting_without_a_rat() -> void:
 func test_a_line_that_misses_changes_nothing() -> void:
 	var shift := at_counter()
 	check(not shift.cut(PackedVector2Array([Vector2(0.5, 0), Vector2.ZERO])), "only half way")
-	check(shift.piece.is_empty() and shift.can_cut(), "try again")
+	check(shift.pile.is_empty() and shift.can_cut(), "try again")
 	near(shift.stars, 3.0, "for free")
 
 
-func test_binning_wastes_and_costs() -> void:
+func test_binning_clears_the_scale_and_the_turn_goes_on() -> void:
 	var shift := at_counter()
-	take(shift, 60)
-	var grams: int = shift.piece.grams
+	take(shift, 40)
+	take(shift, 20)
+	var grams := shift.on_scale()
+	var order := shift.order
+	var patience := shift.patience
 	check(shift.bin(), "bin it")
-	near(shift.stars, 2.75, "a quarter star")
-	same(shift.wasted, grams, "counted")
-	close_to(shift.left("gouda"), 260, 1, "it's gone")
-	check(shift.piece.is_empty(), "scale is empty")
-	check(shift.can_cut(), "can cut again")
+	near(shift.stars, 2.75, "a quarter star, however many pieces")
+	same(shift.wasted, grams, "all of it wasted")
+	check(shift.pile.is_empty(), "scale is empty")
+	near(shift.balance(), -1.0, "and says so")
+	check(shift.can_cut() and shift.order == order, "same rat, still waiting")
+	near(shift.patience, patience, "with no extra time")
 
 
 func test_binning_the_last_of_your_stars_ends_it() -> void:
@@ -258,18 +326,17 @@ func test_binning_the_last_of_your_stars_ends_it() -> void:
 func test_a_rat_gives_up() -> void:
 	var shift := at_counter()
 	take(shift, 40)
-	var grams: int = shift.piece.grams
+	var grams := shift.on_scale()
 	var first := shift.order
 	var log: Array = []
 	shift.gave_up.connect(func() -> void: log.append("up"))
 	run(shift, Levels.get_level(1).patience + 0.1)
 	same(log, ["up"], "says so once")
 	near(shift.stars, 2.0, "costs a star")
-	same(shift.piece.get("grams"), grams, "the piece stays")
+	check(shift.pile.is_empty(), "the scale is cleared for the next one")
+	same(shift.wasted, grams, "that cheese is wasted")
 	wait_for_rat(shift)
-	check(shift.order != first, "next rat")
-	near(shift.balance(), CutMath.balance(grams, shift.order.grams), "weighed against the new order")
-	check(shift.serve(), "and can be served to them")
+	check(shift.order != first and shift.can_cut(), "next rat")
 
 
 func test_patience_waits_for_the_rat_to_arrive() -> void:
@@ -307,8 +374,8 @@ func test_every_order_can_be_cut() -> void:
 					return
 				shift.choose(cheese)
 				take(shift, shift.order.grams)
-				if absf(shift.piece.grams - shift.order.grams) > 1:
-					check(false, "level %d seed %d: wanted %s, got %s" % [level, s, shift.order.grams, shift.piece.grams])
+				if absi(shift.on_scale() - shift.order.grams) > 1:
+					check(false, "level %d seed %d: wanted %s, got %s" % [level, s, shift.order.grams, shift.on_scale()])
 					return
 				shift.serve()
 			if not shift.cleared or shift.stars != 5.0:
@@ -438,14 +505,14 @@ func test_progress_survives_a_restart() -> void:
 	var profile := fresh_profile()
 	profile.record(1, 2)
 	profile.vibration = false
-	profile.taught_drawing = true
+	profile.taught = 7
 	profile.save()
 	var again := Profile.new()
 	again.path = SAVE
 	again.load_saved()
 	same(again.best(1), 2, "wedges")
 	same(again.vibration, false, "settings")
-	same(again.taught_drawing, true, "how to play")
+	same(again.taught, 7, "how to play")
 	same(again.sound, true, "the rest as they were")
 
 
@@ -497,6 +564,24 @@ func test_cheese_models_are_solid_and_match_the_weight() -> void:
 		var piece := volume(WheelView.build(parts.piece))
 		close_to(piece + volume(WheelView.build(parts.rest)), whole, whole * 0.01, "the two parts make the whole")
 		close_to(piece / whole * 320.0, grams_of(parts), 5.0, "looks as heavy as it is")
+
+
+## A sliver facing the wrong way shows up as a dark crack across the cheese.
+func test_the_top_is_smooth_after_any_cut() -> void:
+	for line: PackedVector2Array in [Lines.wedge(20, 90), Lines.wedge(-90, 130), Lines.wedge(200, 45), Lines.across(CutMath.wheel(), "gouda", 60)]:
+		var parts := CutMath.split(CutMath.wheel(), line)
+		for shape: PackedVector2Array in [parts.piece, parts.rest]:
+			var arrays := WheelView.build(shape).surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var bad := 0
+			for k in range(0, points.size(), 3):
+				if minf(points[k].y, minf(points[k + 1].y, points[k + 2].y)) < WheelView.TOP - 0.0001:
+					continue
+				var facing := (points[k + 2] - points[k]).cross(points[k + 1] - points[k]).y
+				if facing < -0.0000001 or normals[k].y < 0.999 or normals[k + 1].y < 0.999 or normals[k + 2].y < 0.999:
+					bad += 1
+			same(bad, 0, "faces on top that don't face up")
 
 
 # --- words ------------------------------------------------------------------

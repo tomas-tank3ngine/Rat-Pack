@@ -11,6 +11,7 @@ const SLIDERS := {
 	"patience": [1.0, 0.5, 3.0, 0.05],
 	"start_stars": [3.0, 1.0, 5.0, 0.25],
 	"bin_cost": [0.25, 0.0, 1.0, 0.25],
+	"one_cut_bonus": [0.25, 0.0, 1.0, 0.25],
 	"give_up_cost": [1.0, 0.0, 2.0, 0.25],
 	"max_tilt": [16.0, 4.0, 25.0, 1.0],
 	"tilt_speed": [6.0, 1.0, 15.0, 0.5],
@@ -20,6 +21,8 @@ const SLIDERS := {
 var patience: float = 1.0
 var start_stars: float = 3.0
 var bin_cost: float = 0.25
+## For a good weight in a single cut.
+var one_cut_bonus: float = 0.25
 var give_up_cost: float = 1.0
 ## How far the scale leans, in degrees, and how quickly.
 var max_tilt: float = 16.0

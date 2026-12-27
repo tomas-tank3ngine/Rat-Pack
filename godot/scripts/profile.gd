@@ -6,8 +6,8 @@ var path := "user://profile.cfg"
 var sound := true
 var music := true
 var vibration := true
-## Whether how to play has been read, for cutting by drawing. The first build only had "taught".
-var taught_drawing := false
+## Which version of how to play has been read.
+var taught := 0
 
 ## Best wedges for each cleared level.
 var _wedges := {}
@@ -42,8 +42,9 @@ func finished() -> bool:
 func save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("progress", "wedges", _wedges)
-	for key in ["sound", "music", "vibration", "taught_drawing"]:
+	for key in ["sound", "music", "vibration"]:
 		file.set_value("settings", key, get(key))
+	file.set_value("settings", "how_to", taught)
 	file.save(path)
 
 
@@ -57,7 +58,10 @@ func load_saved() -> void:
 		for level in saved:
 			if level is int and level >= 1 and level <= Levels.COUNT and saved[level] is int and saved[level] > 0:
 				_wedges[level] = mini(saved[level], 3)
-	for key in ["sound", "music", "vibration", "taught_drawing"]:
+	for key in ["sound", "music", "vibration"]:
 		var value: Variant = file.get_value("settings", key, get(key))
 		if value is bool:
 			set(key, value)
+	var read: Variant = file.get_value("settings", "how_to", 0)
+	if read is int:
+		taught = read

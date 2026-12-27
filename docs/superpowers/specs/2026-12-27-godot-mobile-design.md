@@ -1,6 +1,6 @@
 # Cheese Monger on phones (Godot): design
 
-Date: 2026-12-27. Status: mechanics and levels approved by Tomas 2026-12-27. Cutting changed the same day, at his request, from turning a knife round 32 slice lines to drawing the cut by hand. Items marked **[Call]** are the builder's, open to change after playing.
+Date: 2026-12-27. Status: mechanics and levels approved by Tomas 2026-12-27. Cutting changed the same day, at his request, from turning a knife round 32 slice lines to drawing the cut by hand. Then, also at his request, to as many cuts per rat as you like, with a bonus for needing only one. Items marked **[Call]** are the builder's, open to change after playing.
 
 ## Intent
 
@@ -10,7 +10,7 @@ Turn the jam game into an Android phone game, built in Godot the same way as Tom
 
 - **Phone held upright, one thumb.** The rat and its order are at the top, the scale is in the middle, the cheese is at the bottom.
 - **Draw the cut.** The cheese splits along the line your finger draws, whatever its shape, and weighs what it weighs to the gram. See Cutting.
-- **Same core rules as the Unity game:** one piece at a time, serve or bin, the scale's tilt is the only feedback before serving, the same ratings and star effects, patience, stars.
+- **Same core rules as the Unity game:** serve or bin, the scale's tilt is the only feedback before serving, the same ratings and star effects, patience, stars.
 - **Nine levels, cleared in order.** Three with one cheese, three with two, three with three.
 - **Each cheese has its own weight [Call]:** the same order needs a different wedge from each cheese, so a new cheese is a new thing to learn.
 - **The team's 3D models,** shrunk for phones.
@@ -50,7 +50,8 @@ The card that introduces a cheese gives the weight of a whole wheel, so you can 
 - **The smaller part goes on the scale [Call].** It lights up while you draw, so you see what you'll get.
 - What's left stays on the board in whatever shape it is, and the next cut starts from that.
 - A line over a gap takes only the biggest chunk it cuts off [Call]. Loops in a line are ignored, and shaky lines are evened out a little.
-- One piece at a time, as before.
+- **Every cut adds to the scale, and the turn goes on.** Too little? Cut a bit more. Only serving, or the rat giving up, ends the turn.
+- **Cheese never runs out.** Once a cheese has less than a third of a wheel left, or less than twice what's still missing plus 2 slices, a whole wheel takes its place [Call: the numbers]. The doubling is because only the smaller part of a cut goes on the scale.
 
 ### Levels [Call: numbers]
 
@@ -73,16 +74,17 @@ The card that introduces a cheese gives the weight of a whole wheel, so you can 
 
 ### Serving
 
-- Points off = slices away from the order to the nearest slice, plus 2 for the wrong cheese, at most 4.
+- Everything on the scale is judged together. Points off = slices away from the order to the nearest slice, plus 2 if any piece is the wrong cheese, at most 4.
 - **Changed from the Unity game [Call]:** there, weight was only 60% of the score, so with the right cheese even a hopeless cut rated "OK" and cost nothing. Levels with one cheese couldn't be lost by cutting badly. A perfect weight of the wrong cheese is still "OK", as before.
-- 0 to 4 points off: Perfect +0.5, Good +0.25, OK 0, Bad −0.25, Terrible −0.5 stars.
+- 0 to 4 points off: Perfect +0.25, Good 0, OK 0, Bad −0.25, Terrible −0.5 stars.
+- **One-cut bonus:** +0.25 for a Perfect or Good weight from a single cut. Perfect used to be worth 0.5 by itself. It was halved because topping up makes it much easier, and at 0.5 you'd reach five stars without ever needing the bonus [Call: the numbers].
 - **After** serving, the game shows what was cut and what was asked for, in grams [Call]. That is how the player learns.
-- A rat that runs out of patience costs 1 star. A piece on the scale stays for the next rat.
+- A rat that runs out of patience costs 1 star. Whatever was on the scale is wasted, and the next rat starts with it empty [Call].
 
 ### Binning
 
-- The grams are counted as wasted and it costs a quarter star [Call]. In the Unity game the cost was the round's limited stock.
-- **Fresh wheels [Call]:** when a rat arrives or a piece is binned, a cheese with less than twice the order plus 2 slices is replaced, because only the smaller part of a cut goes on the scale. Without this, one cheese can't serve six rats.
+- Bin clears everything off the scale and costs a quarter star at once [Call: the amount]. The same rat keeps waiting, with no extra time. A single good cut after that still earns the bonus.
+- The grams are counted as wasted. In the Unity game the cost was the round's limited stock.
 
 ### The scale
 

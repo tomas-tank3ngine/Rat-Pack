@@ -4,7 +4,7 @@ extends Node3D
 
 const TOP := 0.387
 ## A line can start this far out from the middle, as a share of the radius. Further out is a swipe.
-const REACH := 1.32
+const REACH := 1.5
 ## The side of the team's wheel, from the board up: [how far out, how high].
 const SIDE := [[0.45, 0.0], [0.477, 0.087], [0.488, 0.193], [0.48, 0.283], [0.454, 0.38], [0.446, TOP]]
 const LINE_WIDTH := 0.016
@@ -172,18 +172,6 @@ static func build(outline: PackedVector2Array) -> ArrayMesh:
 	rind.begin(Mesh.PRIMITIVE_TRIANGLES)
 	inside.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var top := SIDE.size() - 1
-	var flat := Geometry2D.triangulate_polygon(outline)
-	var upwards := _clockwise_first(outline, flat)
-	for k in range(0, flat.size(), 3):
-		var corners := [flat[k], flat[k + 1], flat[k + 2]] if upwards else [flat[k], flat[k + 2], flat[k + 1]]
-		rind.set_smooth_group(1)
-		for i in corners:
-			_rind_point(rind, _at_level(outline[i], top))
-		rind.set_smooth_group(2)
-		corners.reverse()
-		for i in corners:
-			_rind_point(rind, _at_level(outline[i], 0))
-
 	var cut_faces := false
 	var along := 0.0
 	for i in outline.size():
@@ -207,6 +195,8 @@ static func build(outline: PackedVector2Array) -> ArrayMesh:
 					inside.add_vertex(at)
 		along = next_along
 	rind.generate_normals()
+	_cap(rind, outline, top, Vector3.UP)
+	_cap(rind, outline, 0, Vector3.DOWN)
 	var made := rind.commit()
 	if cut_faces:
 		inside.generate_normals()
@@ -215,14 +205,27 @@ static func build(outline: PackedVector2Array) -> ArrayMesh:
 	return made
 
 
-## Whether triangles come out clockwise seen from above, which is how Godot wants them.
-static func _clockwise_first(outline: PackedVector2Array, flat: PackedInt32Array) -> bool:
-	return flat.size() > 2 and (outline[flat[1]] - outline[flat[0]]).cross(outline[flat[2]] - outline[flat[0]]) < 0.0
-
-
-static func _rind_point(tool: SurfaceTool, at: Vector3) -> void:
-	tool.set_uv(Vector2(at.x + 0.5, at.z + 0.5))
-	tool.add_vertex(at)
+## The flat top or bottom. Worked out from where the corners really are at that height, because the
+## rim is pulled in there and triangles made for the full outline could fold over.
+static func _cap(tool: SurfaceTool, outline: PackedVector2Array, level: int, up: Vector3) -> void:
+	var corners: Array[Vector3] = []
+	var seen_from_above := PackedVector2Array()
+	for point in outline:
+		var at := _at_level(point, level)
+		corners.append(at)
+		seen_from_above.append(Vector2(at.x, at.z))
+	var flat := Geometry2D.triangulate_polygon(seen_from_above)
+	if flat.is_empty():
+		flat = Geometry2D.triangulate_polygon(outline)
+	for k in range(0, flat.size(), 3):
+		var three := [corners[flat[k]], corners[flat[k + 1]], corners[flat[k + 2]]]
+		# Godot's faces go clockwise.
+		if (three[2] - three[0]).cross(three[1] - three[0]).dot(up) < 0.0:
+			three.reverse()
+		for at: Vector3 in three:
+			tool.set_normal(up)
+			tool.set_uv(Vector2(at.x + 0.5, at.z + 0.5))
+			tool.add_vertex(at)
 
 
 ## The part that comes off, ready to fly to the scale.
@@ -236,5 +239,30 @@ func make_piece(part: PackedVector2Array) -> Node3D:
 	middle.y = 0.0
 	solid.position = -middle
 	piece.add_child(solid)
+	# How it lies on the scale: thin pieces flat on their side, like slices.
+	var thin := _thinnest(part)
+	if thin.length() < TOP * 0.8:
+		var up := Vector3(thin.x, 0, -thin.y).normalized()
+		var side := up.cross(Vector3.UP)
+		piece.set_meta("lie", Basis(side, up, side.cross(up)).inverse())
+		piece.set_meta("thick", thin.length())
+	else:
+		piece.set_meta("lie", Basis.IDENTITY)
+		piece.set_meta("thick", TOP)
 	piece.set_meta("from", global_transform * Transform3D(Basis.IDENTITY, middle))
 	return piece
+
+
+## Which way a part is thinnest, as long as it is thin.
+static func _thinnest(part: PackedVector2Array) -> Vector2:
+	var best := Vector2.INF
+	for i in 18:
+		var way := Vector2.from_angle(PI * i / 18.0)
+		var least := INF
+		var most := -INF
+		for point in part:
+			least = minf(least, point.dot(way))
+			most = maxf(most, point.dot(way))
+		if most - least < best.length():
+			best = way * (most - least)
+	return best

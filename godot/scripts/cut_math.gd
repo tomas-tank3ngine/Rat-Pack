@@ -11,7 +11,7 @@ const SPACING := 0.02
 ## A line that stops this close to an edge is carried on to it.
 const SNAP := 0.09
 ## A part smaller than this share of a whole wheel is a scratch, not a cut.
-const LEAST := 0.01
+const LEAST := 0.006
 const _PAST := 0.004
 
 

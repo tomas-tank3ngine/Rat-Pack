@@ -160,8 +160,8 @@ func start(cheeses: Array) -> void:
 func show_state(shift: Shift) -> void:
 	stars.value = shift.stars
 	_queue.text = "%d / %d" % [mini(shift.turn + 1, shift.orders.size()), shift.orders.size()]
-	serve_button.disabled = shift.piece.is_empty() or not shift.can_serve()
-	bin_button.disabled = shift.piece.is_empty() or shift.over()
+	serve_button.disabled = shift.pile.is_empty() or not shift.can_serve()
+	bin_button.disabled = shift.pile.is_empty() or not shift.can_serve()
 	for cheese in tabs:
 		var shade: Color = Look.CHEESE if cheese == shift.chosen else Look.PAPER
 		if tabs[cheese].color != shade:
