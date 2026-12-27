@@ -3,10 +3,10 @@
 Needs: pip install bpy pillow
 Run:   python tools/make_models.py
 
-Wheels come out turned so the cut edge sits at 0 degrees: cut_N is the wheel with N slices
-gone, filling from N * 11.25 degrees round to 360. The scale is split into the parts that move.
+The scale is split into the parts that move. The cheeses aren't here: the game builds them, so they
+can be cut anywhere (scripts/wheel_view.gd). Their size and bulge are copied from the team's
+cheese-wheel-full.fbx, and they wear the team's textures.
 """
-import math
 import os
 
 import bpy  # First: it brings mathutils with it.
@@ -17,11 +17,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..")
 SOURCE = os.path.join(HERE, "..", "..", "Assets", "3D")
 MESHES = os.path.join(SOURCE, "Meshes")
-
-SLICES = 32
-STEP = 360 / SLICES
-# Where the gap starts in the team's files, counter-clockwise from +X seen from above.
-EDGE = 258.75
 
 
 def bring_in(name):
@@ -70,34 +65,6 @@ def pivot(o, at):
     """Moves an object's origin without moving the object."""
     o.data.transform(Matrix.Translation(-Vector(at)))
     o.location = at
-
-
-def wheels():
-    for gone in range(SLICES):
-        name = "cheese-wheel-full.fbx" if gone == 0 else f"cheese-wheel-cut-{gone}.fbx"
-        o = join(bring_in(os.path.join("Modular", name)).values(), f"cut_{gone}")
-        m = o.data
-        m.transform(Matrix.Rotation(math.radians(-EDGE), 4, "Z"))
-        plain(o, "rind", "inside")
-        uv = m.uv_layers[0].data
-        for p in m.polygons:
-            c, n = p.center, p.normal
-            out = Vector((c.x, c.y, 0)).normalized()
-            # The two cut faces are upright and don't face outwards. The rest is rind.
-            cut = abs(n.z) < .3 and abs(n.dot(out)) < .5
-            p.material_index = 1 if cut else 0
-            p.use_smooth = not cut
-            around = math.atan2(c.y, c.x)
-            for i in p.loop_indices:
-                v = m.vertices[m.loops[i].vertex_index].co
-                if cut:
-                    uv[i].uv = (math.hypot(v.x, v.y) * 1.6, v.z * 1.6)
-                elif abs(n.z) > .5:
-                    uv[i].uv = (v.x + .5, v.y + .5)
-                else:
-                    a = around + math.remainder(math.atan2(v.y, v.x) - around, math.tau)
-                    uv[i].uv = (a / math.tau * 3, v.z)
-        m.set_sharp_from_angle(angle=math.radians(40))
 
 
 def scale():
@@ -187,7 +154,6 @@ def textures():
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    wheels()
     scale()
     rats()
     everything_else()

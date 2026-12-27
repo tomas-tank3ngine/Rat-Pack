@@ -21,14 +21,16 @@ var next_seed := func() -> int: return randi()
 ## Tests pretend the phone has a camera cutout: space lost at the top and bottom.
 var test_insets := Vector2.ZERO
 
-## The finger on the cheese, or -1.
-var _aiming := -1
+## The finger drawing a cut, or -1.
+var _drawing := -1
 var _swiping := -1
 var _swipe_from := Vector2.ZERO
 var _page := Control.new()
 
 
 func _ready() -> void:
+	# Every point the finger passes, not just one a frame.
+	Input.use_accumulated_input = false
 	if OS.is_debug_build():
 		tuning.load_saved()
 	profile.load_saved()
@@ -54,7 +56,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	_fit.call_deferred()
 	show_map()
-	if not profile.taught:
+	if not profile.taught_drawing:
 		show_how_to()
 
 
@@ -80,7 +82,7 @@ func show_map() -> void:
 	close_card()
 	shift = null
 	paused = false
-	_drop_aim()
+	_drop_line()
 	shop.process_mode = Node.PROCESS_MODE_INHERIT
 	shop.set_cheeses(["gouda"])
 	shop.show_cheese("gouda", true)
@@ -127,7 +129,7 @@ func show_intro(level: int) -> void:
 func show_how_to() -> void:
 	var from_level := shift != null
 	var done := func() -> void:
-		profile.taught = true
+		profile.taught_drawing = true
 		profile.save()
 		if from_level:
 			show_pause()
@@ -135,8 +137,9 @@ func show_how_to() -> void:
 			close_card()
 	var made := Card.new().title("How to play")
 	made.say("A rat asks for some cheese by weight.")
-	made.say("Drag around the wheel to aim the knife. Lift your thumb to cut.")
-	made.say("Changed your mind? Slide off the wheel before you lift.")
+	made.say("Draw a line right across the cheese, any shape you like. Lift your finger to cut.")
+	made.say("The smaller part goes on the scale.")
+	made.say("Changed your mind? Lift before the line gets across.")
 	made.say("The scale shows how close you are. Level is spot on. Cheese side down is too much.")
 	made.say("Serve it, or bin it for ¼ star and cut again.")
 	made.button("Got it", Look.GREEN, done)
@@ -210,7 +213,7 @@ func pause() -> void:
 
 func show_pause() -> void:
 	paused = true
-	_drop_aim()
+	_drop_line()
 	shop.process_mode = Node.PROCESS_MODE_DISABLED
 	var made := Card.new().title("Paused")
 	made.button("Resume", Look.GREEN, resume)
@@ -232,7 +235,7 @@ func resume() -> void:
 func start(level: int) -> void:
 	close_card()
 	paused = false
-	_drop_aim()
+	_drop_line()
 	shop.process_mode = Node.PROCESS_MODE_INHERIT
 	level_map.visible = false
 	hud.visible = true
@@ -263,8 +266,8 @@ func _process(delta: float) -> void:
 	if shop.rat:
 		shop.rat.fidget = 1.0 - shift.patience_left()
 	hud.show_state(shift)
-	if _aiming != -1 and not shift.can_cut():
-		_drop_aim()
+	if _drawing != -1 and not shift.can_cut():
+		_drop_line()
 
 
 func _next_rat() -> void:
@@ -278,14 +281,14 @@ func _rat_came() -> void:
 
 func choose(cheese: String) -> void:
 	if shift and not paused and cheese != shift.chosen and shift.choose(cheese):
-		_drop_aim()
+		_drop_line()
 		shop.show_cheese(cheese)
 		sounds.play("tap")
 
 
-func cut(slices: int) -> void:
-	if shift.cut(slices):
-		shop.cut(shift.piece.cheese, shift.piece.slices)
+func cut(line: PackedVector2Array) -> void:
+	if shift.cut(line):
+		shop.cut(shift.piece.cheese, shift.piece.shape, shift.shapes[shift.piece.cheese])
 		sounds.play("chop")
 		sounds.buzz(25)
 		get_tree().create_timer(0.36).timeout.connect(sounds.play.bind("clink"))
@@ -326,7 +329,7 @@ func _gave_up() -> void:
 	sounds.buzz(80)
 
 
-func _binned(_slices: int) -> void:
+func _binned(_grams: int) -> void:
 	shop.bin_piece()
 	hud.toast("Wasted", Look.star_change(-tuning.bin_cost), Look.PAPER, 0.5)
 	sounds.play("bin")
@@ -338,7 +341,7 @@ func _fresh_wheel(cheese: String) -> void:
 
 
 func _finished(cleared: bool) -> void:
-	_drop_aim()
+	_drop_line()
 	var ended := shift
 	var first_time := cleared and not profile.finished()
 	if cleared:
@@ -369,7 +372,7 @@ func _show_result(ended: Shift, game_finished: bool) -> void:
 	made.add(tally)
 	if not ended.cleared:
 		made.say("You need 3 stars to clear the level." if ended.stars > 0.0 else "You ran out of stars.")
-	made.say("Rats served: %d\nPerfect cuts: %d\nRats who gave up: %d\nCheese wasted: %d slices" % [ended.served_count, ended.perfect, ended.lost, ended.wasted], 46, Look.SOFT)
+	made.say("Rats served: %d\nPerfect cuts: %d\nRats who gave up: %d\nCheese wasted: %d g" % [ended.served_count, ended.perfect, ended.lost, ended.wasted], 46, Look.SOFT)
 	if game_finished:
 		made.button("Close up shop", Look.GREEN, show_ending)
 		made.on_back = show_ending
@@ -401,16 +404,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.canceled:
-			_drop_aim()
+			_drop_line()
 		elif event.pressed:
 			_press(event.index, event.position)
 		else:
 			_lift(event.index, event.position)
-	elif event is InputEventScreenDrag:
-		if event.index == _aiming:
-			_wheel().aim_from(shop.camera, event.position)
-		elif event.index == _swiping:
-			_swipe(event.position)
+	elif event is InputEventScreenDrag and event.index == _swiping:
+		_swipe(event.position)
+
+
+## Comes before the buttons do, so a line that runs over one carries on.
+func _input(event: InputEvent) -> void:
+	if _drawing != -1 and event is InputEventScreenDrag and event.index == _drawing:
+		_wheel().draw_to(shop.camera, event.position)
 
 
 func _wheel() -> WheelView:
@@ -419,22 +425,22 @@ func _wheel() -> WheelView:
 
 func _press(finger: int, at: Vector2) -> void:
 	# A second finger means the first cut wasn't meant.
-	if _aiming != -1 or _swiping != -1:
-		_drop_aim()
+	if _drawing != -1 or _swiping != -1:
+		_drop_line()
 		return
-	if shift.can_cut() and _wheel().aim_from(shop.camera, at) > 0:
-		_aiming = finger
+	if shift.can_cut() and _wheel().start_line(shop.camera, at):
+		_drawing = finger
 	else:
 		_swiping = finger
 		_swipe_from = at
 
 
 func _lift(finger: int, at: Vector2) -> void:
-	if finger == _aiming:
-		var slices := _wheel().aim_from(shop.camera, at)
-		_drop_aim()
-		if slices > 0:
-			cut(slices)
+	if finger == _drawing:
+		_wheel().draw_to(shop.camera, at)
+		var line := _wheel().line.duplicate()
+		_drop_line()
+		cut(line)
 	elif finger == _swiping:
 		_swiping = -1
 
@@ -450,11 +456,11 @@ func _swipe(at: Vector2) -> void:
 		choose(cheeses[next])
 
 
-func _drop_aim() -> void:
-	_aiming = -1
+func _drop_line() -> void:
+	_drawing = -1
 	_swiping = -1
 	for wheel: WheelView in shop.wheels.values():
-		wheel.clear_aim()
+		wheel.clear_line()
 
 
 func _notification(what: int) -> void:

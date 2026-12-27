@@ -11,10 +11,10 @@ const RATINGS := ["Perfect", "Good", "OK", "Bad", "Terrible"]
 const STARS := [0.5, 0.25, 0.0, -0.25, -0.5]
 
 
-static func judge(order: Dictionary, cheese: String, slices: int) -> Dictionary:
+static func judge(order: Dictionary, cheese: String, grams: int) -> Dictionary:
 	var slice_grams: int = Cheeses.ALL[cheese].slice_grams
-	var asked_slices := roundi(float(order.grams) / slice_grams)
-	var weight_points := mini(absi(asked_slices - slices), WORST)
+	# A point for each slice off, to the nearest slice. Heavier cheeses get more room.
+	var weight_points := mini(roundi(absf(grams - order.grams) / slice_grams), WORST)
 	var right: bool = cheese == order.cheese
 	var points := mini(weight_points + (0 if right else WRONG_CHEESE), WORST)
 	return {
@@ -23,6 +23,6 @@ static func judge(order: Dictionary, cheese: String, slices: int) -> Dictionary:
 		"stars": STARS[points],
 		"right_cheese": right,
 		"cheese": cheese,
-		"cut_grams": slices * slice_grams,
+		"cut_grams": grams,
 		"asked_grams": int(order.grams),
 	}

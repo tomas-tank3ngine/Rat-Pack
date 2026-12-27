@@ -1,7 +1,9 @@
 class_name Cheeses
 extends RefCounted
-## The cheeses. Each has its own weight, so the same order needs a different wedge.
+## The cheeses. Each has its own weight, so the same order needs a different size of piece.
 
+## A slice is a 32nd of a wheel. Orders come in whole slices and cuts are judged by them, but
+## cuts can be any size.
 const SLICES := 32
 
 const ALL := {

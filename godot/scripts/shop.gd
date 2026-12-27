@@ -151,7 +151,7 @@ func set_cheeses(cheeses: Array) -> void:
 
 func show_cheese(cheese: String, at_once := false) -> void:
 	for wheel in wheels.values():
-		wheel.clear_aim()
+		wheel.clear_line()
 	var x: float = -wheels[cheese].position.x
 	if at_once:
 		_row.position.x = x
@@ -173,13 +173,13 @@ func send_rat(points: int, seconds: float) -> void:
 		rat = null
 
 
-## Takes the wedge off the wheel and flies it over to the scale.
-func cut(cheese: String, slices: int) -> void:
+## Takes a part off the cheese and flies it over to the scale.
+func cut(cheese: String, part: PackedVector2Array, rest: PackedVector2Array) -> void:
 	clear_piece()
 	var wheel: WheelView = wheels[cheese]
-	piece = wheel.make_piece(slices)
+	piece = wheel.make_piece(part)
 	piece.set_meta("cheese", cheese)
-	wheel.set_remaining(wheel.remaining - slices)
+	wheel.set_shape(rest)
 	weigher.holder.add_child(piece)
 	var from: Transform3D = piece.get_meta("from")
 	crumble(from.origin + Vector3(0, 0.2, 0), cheese)
@@ -234,7 +234,7 @@ func _throw(to: Vector3, seconds: float, size: float) -> void:
 ## A new wheel drops onto the board.
 func fresh_wheel(cheese: String) -> void:
 	var wheel: WheelView = wheels[cheese]
-	wheel.set_remaining(Cheeses.SLICES)
+	wheel.set_shape(CutMath.wheel())
 	var tween := create_tween()
 	wheel.position.y = 0.5
 	tween.tween_property(wheel, "position:y", 0.0, 0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)

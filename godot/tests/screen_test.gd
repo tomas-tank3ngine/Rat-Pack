@@ -3,6 +3,8 @@ extends SceneTree
 ##   xvfb-run -a godot --path . --resolution 540x1170 --fixed-fps 60 --audio-driver Dummy -s tests/screen_test.gd -- <folder> <part>
 ## Give each run its own XDG_DATA_HOME, because they share a save file. `tests/run_all.sh` does all of this.
 
+const Lines := preload("res://tests/lines.gd")
+
 var game: Node
 var folder := ""
 var part := ""
@@ -57,6 +59,16 @@ func has_words(control: Control, name: String) -> void:
 	check(ink > 40, "'%s' shows its words" % name)
 
 
+## The colour on screen at a spot on the cheese. The line was once there but drawn facing away.
+func color_at(at: Vector2) -> Color:
+	RenderingServer.render_loop_enabled = true
+	await frames(4)
+	await RenderingServer.frame_post_draw
+	var shot := root.get_texture().get_image()
+	RenderingServer.render_loop_enabled = false
+	return shot.get_pixelv(Vector2i(spot(at) * scale))
+
+
 func touch(finger: int, at: Vector2, down: bool) -> void:
 	var event := InputEventScreenTouch.new()
 	event.index = finger
@@ -92,14 +104,32 @@ func wheel() -> WheelView:
 	return game.shop.wheels[game.shift.chosen]
 
 
-func spot(slices: int) -> Vector2:
-	return wheel().screen_point(game.shop.camera, slices)
+## Where a point on the cheese is, on a screen 1080 wide.
+func spot(at: Vector2) -> Vector2:
+	return wheel().screen_point(game.shop.camera, at)
 
 
-func cut(slices: int) -> void:
-	await touch(0, spot(maxi(slices - 2, 1)), true)
-	await drag(0, spot(slices))
-	await touch(0, spot(slices), false)
+## Draws a line through these points and leaves the finger down.
+func draw(points: PackedVector2Array) -> void:
+	await touch(0, spot(points[0]), true)
+	for i in points.size() - 1:
+		for step in 8:
+			await drag(0, spot(points[i].lerp(points[i + 1], (step + 1) / 8.0)))
+
+
+func lift(at: Vector2) -> void:
+	await touch(0, spot(at), false)
+
+
+func cut(grams: float) -> void:
+	var line := Lines.across(game.shift.shapes[game.shift.chosen], game.shift.chosen, grams)
+	await draw(line)
+	await lift(line[1])
+
+
+func weighs(grams: float, what: String) -> void:
+	var got: Variant = game.shift.piece.get("grams")
+	check(got != null and absf(got - grams) <= 3.0, "%s: got %s, wanted %s" % [what, got, grams])
 
 
 func rat_waiting() -> void:
@@ -121,7 +151,7 @@ func begin(taught := true) -> void:
 	DirAccess.remove_absolute(Tuning.PATH)
 	var saved := Profile.new()
 	DirAccess.remove_absolute(saved.path)
-	saved.taught = taught
+	saved.taught_drawing = taught
 	if part == "ending":
 		for level in range(1, 9):
 			saved.record(level, 2)
@@ -149,8 +179,9 @@ func play_through(off: int) -> void:
 		if order.cheese != game.shift.chosen:
 			await tap(game.hud.tabs[order.cheese])
 			await seconds(0.4)
-		await cut(order.slices + off)
-		check(game.shift.piece.get("slices") == order.slices + off, "cut %d slices by touch" % (order.slices + off))
+		var grams: float = order.grams + off * Cheeses.ALL[order.cheese].slice_grams
+		await cut(grams)
+		weighs(grams, "cut by touch")
 		await seconds(0.3)
 		await tap(game.hud.serve_button)
 	await seconds(2.2)
@@ -178,22 +209,29 @@ func part_first() -> void:
 	await picture("intro")
 	await press("Open the shop")
 	await seconds(0.6)
-	await touch(0, spot(5), true)
-	await touch(0, spot(5), false)
+	await cut(50)
 	check(game.shift.piece.is_empty(), "can't cut before the rat arrives")
 	await rat_waiting()
 	await seconds(0.5)
 	await picture("order")
 	var order: Dictionary = game.shift.order
-	await touch(0, spot(2), true)
-	await drag(0, spot(order.slices))
-	check(wheel().aimed == order.slices, "the knife follows the thumb")
-	await picture("aiming")
-	await touch(0, spot(order.slices), false)
+	var line := Lines.wedge(20.0, order.grams / 320.0 * 360.0)
+	await draw(PackedVector2Array([line[0], line[1]]))
+	check(wheel().visible and not wheel().ready_to_cut, "half a line cuts nothing yet")
+	await picture("half_a_line")
+	await touch(1, Vector2(540, 700), true)
+	await touch(1, Vector2(540, 700), false)
+	await lift(line[1])
+	check(game.shift.piece.is_empty(), "nor does lifting there")
+	await draw(line)
+	check(wheel().ready_to_cut, "right across is ready to cut")
+	await picture("drawing")
+	await lift(line[2])
+	weighs(order.grams, "a wedge")
 	await seconds(0.9)
 	for button: PaperButton in [game.hud.serve_button, game.hud.bin_button, game.hud.pause_button]:
 		await has_words(button, button.text)
-	check(is_equal_approx(game.shop.weigher.balance, 0.0), "an exact cut levels the scale")
+	check(absf(game.shop.weigher.balance) < 0.05, "a good cut levels the scale")
 	await picture("on_scale")
 	await tap(game.hud.serve_button)
 	await seconds(0.35)
@@ -212,27 +250,35 @@ func part_first() -> void:
 func part_touch() -> void:
 	await open_level(1)
 	await rat_waiting()
-	var left: int = game.shift.remaining.gouda
-	var untouched := func() -> bool: return game.shift.piece.is_empty() and game.shift.remaining.gouda == left
+	var untouched := func() -> bool: return game.shift.piece.is_empty() and is_equal_approx(game.shift.left("gouda"), 320.0)
+	var across := PackedVector2Array([Vector2(-0.54, -0.1), Vector2(0.54, -0.1)])
 
-	await touch(0, spot(5), true)
-	await drag(0, Vector2(540, 700))
-	check(wheel().aimed == 0, "off the wheel hides the knife")
-	await touch(0, Vector2(540, 700), false)
-	check(untouched.call(), "lifting off the wheel cuts nothing")
+	await touch(0, spot(Vector2(0.1, 0.1)), true)
+	await lift(Vector2(0.1, 0.1))
+	check(untouched.call(), "a tap cuts nothing")
 
-	await touch(0, spot(5), true)
-	await touch(1, spot(9), true)
-	check(wheel().aimed == 0, "a second finger cancels")
-	await touch(0, spot(5), false)
-	await touch(1, spot(9), false)
+	await draw(PackedVector2Array([Vector2(0.54, 0), Vector2(0.05, 0)]))
+	await lift(Vector2(0.05, 0))
+	check(untouched.call() and not wheel()._mark.visible, "lifting half way cuts nothing and clears the line")
+
+	var on_line := Vector2(-0.2, -0.1)
+	var on_piece := Vector2(-0.2, -0.25)
+	var plain := await color_at(on_piece)
+	await draw(across)
+	check(wheel().ready_to_cut, "a line right across")
+	check((await color_at(on_line)).get_luminance() < plain.get_luminance() - 0.1, "the line can be seen")
+	check((await color_at(on_piece)).get_luminance() > plain.get_luminance() + 0.1, "so can the part that comes off")
+	await touch(1, spot(Vector2(0.2, 0.2)), true)
+	check(not wheel().ready_to_cut, "a second finger cancels it")
+	await lift(across[1])
+	await touch(1, spot(Vector2(0.2, 0.2)), false)
 	check(untouched.call(), "and cuts nothing")
 
-	await touch(0, spot(5), true)
+	await draw(across)
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await frames(2)
 	check(game.paused and game.card != null, "leaving the app pauses")
-	await touch(0, spot(5), false)
+	await lift(across[1])
 	check(untouched.call(), "and cuts nothing")
 	await picture("paused")
 	var patience: float = game.shift.patience
@@ -256,20 +302,28 @@ func part_touch() -> void:
 			await press("Resume")
 	check(untouched.call(), "buttons never cut")
 
-	await cut(6)
-	check(game.shift.piece.get("slices") == 6, "a real cut works")
-	await cut(4)
-	check(game.shift.piece.get("slices") == 6, "but only one piece at a time")
+	# Out over the Bin and Serve buttons, which must not swallow the line or be pressed by it.
+	await touch(0, spot(Vector2(0.2, 0.54)), true)
+	for step in 12:
+		await drag(0, spot(Vector2(0.2, 0.54)).lerp(game.hud.serve_button.get_global_rect().get_center(), (step + 1) / 12.0))
+	await touch(0, game.hud.serve_button.get_global_rect().get_center(), false)
+	check(not game.shift.piece.is_empty() and game.shift.served_count == 0, "a line can end on a button")
+	var first: int = game.shift.piece.grams
+	await cut(40)
+	check(game.shift.piece.grams == first, "only one piece at a time")
 	await seconds(0.6)
 	await tap(game.hud.bin_button)
-	check(game.shift.piece.is_empty() and game.shift.wasted == 6, "bin")
+	check(game.shift.piece.is_empty() and game.shift.wasted == first, "bin")
 	check(is_equal_approx(game.shift.stars, 2.75), "costs a quarter star")
 	await seconds(0.25)
 	await picture("binned")
 	await seconds(1.0)
-	# A cut started on the wheel that has already been sliced begins at the new edge.
-	await cut(3)
-	check(game.shift.remaining.gouda == 23, "the next cut starts where the last one ended")
+	var before: float = game.shift.left("gouda")
+	await cut(33)
+	weighs(33, "any weight, not just tens")
+	check(absf(before - game.shift.left("gouda") - 33.0) <= 3.0, "comes off what was left")
+	await seconds(0.6)
+	await picture("odd_shape")
 	await seconds(0.5)
 	await tap(game.hud.serve_button)
 	await seconds(2.0)
@@ -277,8 +331,8 @@ func part_touch() -> void:
 	game._fit()
 	await rat_waiting()
 	await picture("cutout")
-	await cut(4)
-	check(game.shift.piece.get("slices") == 4, "cutting still lines up with a cutout")
+	await cut(40)
+	weighs(40, "cutting still lines up with a cutout")
 	await press_pause_and_leave()
 
 
@@ -299,7 +353,7 @@ func part_lose() -> void:
 		await rat_waiting()
 		if game.shift.over():
 			break
-		await cut(game.shift.order.slices + 5)
+		await cut(game.shift.order.grams + 50)
 		await seconds(0.9)
 		if rats == 0:
 			await picture("too_heavy")
@@ -330,13 +384,13 @@ func part_ending() -> void:
 	check(game.shift.chosen != start, "a swipe changes cheese")
 	var swiped: String = game.shift.chosen
 	await seconds(0.6)
-	await touch(0, spot(6), true)
+	await draw(PackedVector2Array([Vector2(-0.5, -0.2), Vector2(-0.25, -0.05), Vector2(0.0, -0.17), Vector2(0.25, -0.05), Vector2(0.52, -0.2)]))
 	await picture("cheddar")
 	await touch(0, Vector2(540, 560), true)
 	await touch(0, Vector2(540, 560), false)
 	await tap(game.hud.tabs.parmesan)
 	await seconds(0.6)
-	await touch(0, spot(6), true)
+	await draw(PackedVector2Array([Vector2(-0.2, 0.54), Vector2(-0.05, -0.54)]))
 	await picture("parmesan")
 	await touch(0, Vector2(540, 560), true)
 	await touch(0, Vector2(540, 560), false)

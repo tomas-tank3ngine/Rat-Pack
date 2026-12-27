@@ -1,25 +1,28 @@
 class_name WheelView
 extends Node3D
-## One cheese on its board: the wheel, the ghost knife, and the see-through wedge it would cut.
+## One cheese on its board, the line being drawn on it, and the knife that follows the finger.
 
-const RADIUS := 0.488
 const TOP := 0.387
-## A thumb can stray this far past the rim, as a share of the radius, before it cancels.
+## A line can start this far out from the middle, as a share of the radius. Further out is a swipe.
 const REACH := 1.32
-## Too close to the middle to tell which way the thumb is pointing.
-const HUB := 0.12
-## Where the first cut starts, so the gap opens towards the player.
-const FIRST_EDGE := deg_to_rad(-75.0)
-const PREVIEW_GROW := 1.015
+## The side of the team's wheel, from the board up: [how far out, how high].
+const SIDE := [[0.45, 0.0], [0.477, 0.087], [0.488, 0.193], [0.48, 0.283], [0.454, 0.38], [0.446, TOP]]
+const LINE_WIDTH := 0.016
+const KNIFE_LONG := 0.616
+const KNIFE_SIZE := 0.85
 
 var cheese: String
-var remaining := Cheeses.SLICES
-var aimed := 0
+var shape := CutMath.wheel()
+## The line so far, just as it was drawn.
+var line := PackedVector2Array()
+## Whether lifting now would cut.
+var ready_to_cut := false
 
-var _turn := Node3D.new()
 var _body := MeshInstance3D.new()
 var _preview := MeshInstance3D.new()
+var _mark := MeshInstance3D.new()
 var _knife: MeshInstance3D
+var _stale := false
 
 
 func _init(which: String) -> void:
@@ -28,104 +31,210 @@ func _init(which: String) -> void:
 	board.scale = Vector3(0.94, 0.5, 1.28)
 	board.position = Vector3(-0.18, -0.072, 0)
 	add_child(board)
-	_turn.rotation.y = FIRST_EDGE
-	add_child(_turn)
-	_turn.add_child(_body)
-	_dress(_body)
+	add_child(_body)
 	_preview.material_override = Parts.material("ghost_cut")
-	_preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_preview.scale = Vector3.ONE * PREVIEW_GROW
-	_turn.add_child(_preview)
-	_knife = Parts.node("knife", "ghost_knife")
-	_knife.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_turn.add_child(_knife)
-	set_remaining(remaining)
+	_mark.material_override = Parts.material("cut_line")
+	_knife = Parts.node("knife")
+	for part: MeshInstance3D in [_preview, _mark, _knife]:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(part)
+	set_shape(shape)
 
 
-## The mesh of a wedge this many slices big, and how far to turn it to sit in its gap.
-static func wedge_mesh(slices: int) -> Mesh:
-	return Parts.mesh("cut_%d" % (Cheeses.SLICES - slices))
-
-
-static func wedge_turn(slices: int, already_gone: int) -> float:
-	return deg_to_rad(CutMath.DEGREES_PER_SLICE * (slices + already_gone))
+func set_shape(left: PackedVector2Array) -> void:
+	shape = left
+	_body.mesh = build(shape)
+	_dress(_body)
+	clear_line()
 
 
 func _dress(part: MeshInstance3D) -> void:
-	for i in part.mesh.get_surface_count() if part.mesh else 0:
-		var kind := part.mesh.surface_get_material(i).resource_name
-		part.set_surface_override_material(i, Parts.material(cheese + "_rind" if kind == "rind" else cheese))
+	part.set_surface_override_material(0, Parts.material(cheese + "_rind"))
+	if part.mesh.get_surface_count() > 1:
+		part.set_surface_override_material(1, Parts.material(cheese))
 
 
-func set_remaining(left: int) -> void:
-	remaining = left
-	_body.visible = left > 0
-	if left > 0:
-		_body.mesh = wedge_mesh(left)
-		_dress(_body)
-	clear_aim()
+# --- drawing the line -------------------------------------------------------
 
-
-## Points the knife where the thumb is. Returns the slices it would cut, or 0 off the wheel.
-func aim_from(camera: Camera3D, screen: Vector2) -> int:
+## Where a finger is on top of the cheese, or null if it points past the counter.
+func _under(camera: Camera3D, screen: Vector2) -> Variant:
 	var top := Plane(global_basis.y.normalized(), to_global(Vector3(0, TOP, 0)))
 	var hit: Variant = top.intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
-	if hit == null or remaining == 0:
-		clear_aim()
-		return 0
+	if hit == null:
+		return null
 	var at := to_local(hit)
-	var out := Vector2(at.x, at.z).length()
-	if out > RADIUS * REACH:
-		clear_aim()
-		return 0
-	if out < RADIUS * HUB:
-		return aimed
-	var angle := rad_to_deg(atan2(-at.z, at.x) - FIRST_EDGE)
-	var gone := Cheeses.SLICES - remaining
-	aim(CutMath.slices_for_angle(angle - gone * CutMath.DEGREES_PER_SLICE, remaining))
-	return aimed
+	return Vector2(at.x, -at.z)
 
 
-## Where on the screen a cut of this many slices is aimed, for tests and the how-to.
-func screen_point(camera: Camera3D, slices: int) -> Vector2:
-	var angle := deg_to_rad((Cheeses.SLICES - remaining + slices) * CutMath.DEGREES_PER_SLICE)
-	return camera.unproject_position(_turn.to_global(Vector3(cos(angle), 0, -sin(angle)) * RADIUS * 0.75 + Vector3(0, TOP, 0)))
+## Where a spot on the cheese is on the screen, for tests.
+func screen_point(camera: Camera3D, at: Vector2) -> Vector2:
+	return camera.unproject_position(to_global(Vector3(at.x, TOP, -at.y)))
 
 
-func aim(slices: int) -> void:
-	if slices == aimed:
-		return
-	aimed = slices
-	var gone := Cheeses.SLICES - remaining
-	_preview.visible = true
-	_preview.mesh = wedge_mesh(slices)
-	_preview.rotation.y = wedge_turn(slices, gone)
-	# The blade lies along the cut, with the handle past the rim where a thumb can't hide it.
-	_knife.visible = true
-	var along := deg_to_rad((gone + slices) * CutMath.DEGREES_PER_SLICE)
-	var out := Vector3(cos(along), 0, -sin(along))
-	var size := 1.25
-	_knife.basis = Basis(out.cross(Vector3.UP), Vector3.UP, -out) * Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, PI / 2)
-	_knife.basis = _knife.basis.scaled(Vector3.ONE * size)
-	_knife.position = out * 0.74 + Vector3(0, TOP + 0.06, 0)
+## Puts the finger down. False if it's nowhere near the cheese.
+func start_line(camera: Camera3D, screen: Vector2) -> bool:
+	clear_line()
+	var at: Variant = _under(camera, screen)
+	if at == null or at.length() > CutMath.RADIUS * REACH:
+		return false
+	line.append(at)
+	_stale = true
+	return true
 
 
-func clear_aim() -> void:
-	aimed = 0
+func draw_to(camera: Camera3D, screen: Vector2) -> void:
+	var at: Variant = _under(camera, screen)
+	if at != null and not line.is_empty():
+		line.append(at)
+		_stale = true
+
+
+func clear_line() -> void:
+	line.clear()
+	ready_to_cut = false
+	_stale = false
 	_preview.visible = false
+	_mark.visible = false
 	_knife.visible = false
 
 
-## A solid wedge where the knife was, ready to fly to the scale. Call before set_remaining.
-func make_piece(slices: int) -> Node3D:
+## Fingers move several times a frame. Working out the cut once a frame is enough.
+func _process(_delta: float) -> void:
+	if _stale:
+		_stale = false
+		_show_line()
+
+
+func _show_line() -> void:
+	var parts := CutMath.split(shape, line)
+	ready_to_cut = not parts.is_empty()
+	_preview.visible = ready_to_cut
+	var runs: Array = [parts.line] if ready_to_cut else Geometry2D.intersect_polyline_with_polygon(CutMath.smooth(line), shape)
+	if ready_to_cut:
+		_preview.mesh = _lid(parts.piece)
+	_mark.mesh = _ribbon(runs)
+	_mark.visible = _mark.mesh != null
+	# The tip is under the finger, and the handle leans away so the line stays in view.
+	_knife.visible = true
+	var handle := Vector3(0.5, 0.62, -0.6).normalized()
+	var side := handle.cross(Vector3.UP).normalized()
+	_knife.basis = Basis(side, side.cross(handle), -handle) * Basis(Vector3.RIGHT, PI / 2) * Basis(Vector3.UP, PI / 2)
+	_knife.basis = _knife.basis.scaled(Vector3.ONE * KNIFE_SIZE)
+	_knife.position = Vector3(line[-1].x, TOP, -line[-1].y) + handle * KNIFE_LONG * KNIFE_SIZE
+
+
+static func _on_top(at: Vector2, lift: float) -> Vector3:
+	var held := at.limit_length(SIDE[-1][0])
+	return Vector3(held.x, TOP + lift, -held.y)
+
+
+static func _lid(part: PackedVector2Array) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in Geometry2D.triangulate_polygon(part):
+		tool.add_vertex(_on_top(part[i], 0.003))
+	return tool.commit()
+
+
+static func _ribbon(runs: Array) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var drawn := false
+	for run: PackedVector2Array in runs:
+		for i in run.size() - 1:
+			var across := (run[i + 1] - run[i]).normalized().orthogonal() * LINE_WIDTH / 2.0
+			# A little overlap closes the gaps at corners.
+			var on := across.orthogonal() * 0.5
+			var corners := [run[i] - across + on, run[i] + across + on, run[i + 1] + across - on, run[i + 1] - across - on]
+			for corner in [0, 1, 2, 0, 2, 3]:
+				tool.add_vertex(_on_top(corners[corner], 0.006))
+			drawn = true
+	return tool.commit() if drawn else null
+
+
+# --- the cheese itself ------------------------------------------------------
+
+static func _on_rim(at: Vector2) -> bool:
+	return at.length() > CutMath.RADIUS * 0.998
+
+
+## Where a corner of the outline is at one level up the side.
+static func _at_level(at: Vector2, level: int) -> Vector3:
+	var out: float = SIDE[level][0]
+	var held := at.normalized() * out if _on_rim(at) else at.limit_length(out)
+	return Vector3(held.x, SIDE[level][1], -held.y)
+
+
+## A solid cheese from its outline. Surface 0 is rind and surface 1, if any, is cut faces.
+static func build(outline: PackedVector2Array) -> ArrayMesh:
+	var rind := SurfaceTool.new()
+	var inside := SurfaceTool.new()
+	rind.begin(Mesh.PRIMITIVE_TRIANGLES)
+	inside.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var top := SIDE.size() - 1
+	var flat := Geometry2D.triangulate_polygon(outline)
+	var upwards := _clockwise_first(outline, flat)
+	for k in range(0, flat.size(), 3):
+		var corners := [flat[k], flat[k + 1], flat[k + 2]] if upwards else [flat[k], flat[k + 2], flat[k + 1]]
+		rind.set_smooth_group(1)
+		for i in corners:
+			_rind_point(rind, _at_level(outline[i], top))
+		rind.set_smooth_group(2)
+		corners.reverse()
+		for i in corners:
+			_rind_point(rind, _at_level(outline[i], 0))
+
+	var cut_faces := false
+	var along := 0.0
+	for i in outline.size():
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var is_rim := _on_rim(a) and _on_rim(b) and _on_rim((a + b) / 2.0)
+		var turn := a.angle()
+		var next_turn := turn + wrapf(b.angle() - turn, -PI, PI)
+		var next_along := along + a.distance_to(b)
+		cut_faces = cut_faces or not is_rim
+		for level in top:
+			for corner: Array in [[a, 0, 0], [a, 1, 0], [b, 1, 1], [a, 0, 0], [b, 1, 1], [b, 0, 1]]:
+				var at := _at_level(corner[0], level + corner[1])
+				if is_rim:
+					rind.set_smooth_group(0)
+					rind.set_uv(Vector2((next_turn if corner[2] else turn) / TAU * 3.0, 1.0 - at.y))
+					rind.add_vertex(at)
+				else:
+					inside.set_smooth_group(-1)
+					inside.set_uv(Vector2((next_along if corner[2] else along) * 1.6, 1.0 - at.y * 1.6))
+					inside.add_vertex(at)
+		along = next_along
+	rind.generate_normals()
+	var made := rind.commit()
+	if cut_faces:
+		inside.generate_normals()
+		inside.generate_tangents()
+		inside.commit(made)
+	return made
+
+
+## Whether triangles come out clockwise seen from above, which is how Godot wants them.
+static func _clockwise_first(outline: PackedVector2Array, flat: PackedInt32Array) -> bool:
+	return flat.size() > 2 and (outline[flat[1]] - outline[flat[0]]).cross(outline[flat[2]] - outline[flat[0]]) < 0.0
+
+
+static func _rind_point(tool: SurfaceTool, at: Vector3) -> void:
+	tool.set_uv(Vector2(at.x + 0.5, at.z + 0.5))
+	tool.add_vertex(at)
+
+
+## The part that comes off, ready to fly to the scale.
+func make_piece(part: PackedVector2Array) -> Node3D:
 	var piece := Node3D.new()
-	var shape := MeshInstance3D.new()
-	shape.mesh = wedge_mesh(slices)
-	_dress(shape)
-	var middle := shape.mesh.get_aabb().get_center()
+	var solid := MeshInstance3D.new()
+	solid.mesh = build(part)
+	_dress(solid)
+	var box := solid.mesh.get_aabb()
+	var middle := box.get_center()
 	middle.y = 0.0
-	shape.position = -middle
-	piece.add_child(shape)
-	var turn := Basis(Vector3.UP, wedge_turn(slices, Cheeses.SLICES - remaining))
-	piece.set_meta("from", _turn.global_transform * Transform3D(turn, turn * middle))
+	solid.position = -middle
+	piece.add_child(solid)
+	piece.set_meta("from", global_transform * Transform3D(Basis.IDENTITY, middle))
 	return piece

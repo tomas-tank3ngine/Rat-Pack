@@ -87,8 +87,9 @@ static func material(name: String) -> StandardMaterial3D:
 			m.roughness = 0.5
 		"ghost_cut":
 			_ghost(m, Color(1.0, 0.98, 0.85, 0.55))
-		"ghost_knife":
-			_ghost(m, Color(0.75, 0.93, 1.0, 0.75))
+		"cut_line":
+			_ghost(m, Color(0.2, 0.09, 0.05))
+			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 		"herbs":
 			m.albedo_texture = _picture(name)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -112,3 +113,5 @@ static func _ghost(m: StandardMaterial3D, color: Color) -> void:
 	m.albedo_color = color
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Drawn lines go either way round.
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
