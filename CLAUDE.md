@@ -29,6 +29,9 @@ game is lost at zero stars.
   RatProfileSO, RoundConfigSO and their assets).
 - Assets/3D/: Giuls' models, materials (Ghost.mat is the knife preview material) and prefabs.
 
+- godot/: the Android phone version, a separate Godot 4.8 game with nine levels (see godot/README.md). It shares the
+  team's models but none of the Unity code. Nothing in it is imported by Unity.
+
 ## Things that will bite you
 - `Camera.main` is null in CheeseShop: the MainCamera-tagged camera is disabled. The rendering camera is
   `CameraManager.Camera` (see `KnifeAimer.ActiveCamera`).
@@ -49,6 +52,13 @@ In Git Bash from anywhere:
 Add `-testFilter <TestName>` for one test. Exit code 0 = all passed; failures are in results.xml
 (`result="Failed"` test cases with their messages); compile errors show as `error CS` lines in test.log.
 Takes about 2-4 minutes.
+
+## Godot phone version
+- Tests: `godot/tests/run_all.sh <godot> <folder for pictures>` (Linux, about 20 seconds). Look at the pictures after a
+  visual change: tests can pass while something looks wrong.
+- Rules live in scripts with no visuals (`shift.gd`, `scoring.gd`, `levels.gd`, `cheeses.gd`). Keep them that way.
+- Files in godot/models, textures, sounds, music and art are made by godot/tools. Change the tool, not the file.
+- The Unity rules on scenes and .meta files don't apply there. Commit Godot's `.import` and `.uid` files.
 
 ## Workflow rules
 - Work test-first: a failing test, then the fix. Run the whole suite before calling something done.
