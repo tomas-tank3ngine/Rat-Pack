@@ -161,7 +161,7 @@ func left(cheese: String) -> float:
 
 
 ## Cuts the chosen cheese along a drawn line and adds the piece to the scale. The turn goes on, but
-## every cut costs patience, so chipping away until the scale is level doesn't pay.
+## every cut after the first costs patience, so chipping away until the scale is level doesn't pay.
 ## False if the line doesn't get across.
 func cut(line: PackedVector2Array) -> bool:
 	if not can_cut():
@@ -174,7 +174,8 @@ func cut(line: PackedVector2Array) -> bool:
 	var piece := {"cheese": chosen, "shape": parts.piece, "grams": roundi(CutMath.grams(parts.piece, chosen))}
 	pile.append(piece)
 	was_cut.emit(piece, parts.rest)
-	_use_patience()
+	if pile.size() > 1:
+		_use_patience()
 	_swap_small_wheels()
 	return true
 

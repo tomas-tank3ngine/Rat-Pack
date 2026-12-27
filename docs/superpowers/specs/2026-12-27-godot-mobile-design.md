@@ -1,6 +1,6 @@
 # Cheese Monger on phones (Godot): design
 
-Date: 2026-12-27. Status: mechanics and levels approved by Tomas 2026-12-27. Cutting changed the same day, at his request, from turning a knife round 32 slice lines to drawing the cut by hand. Then, also at his request, to as many cuts per rat as you like, with a bonus for needing only one. After he played that, chipping off slivers until the scale was level turned out too easy, so every cut now costs patience. Items marked **[Call]** are the builder's, open to change after playing.
+Date: 2026-12-27. Status: mechanics and levels approved by Tomas 2026-12-27. Cutting changed the same day, at his request, from turning a knife round 32 slice lines to drawing the cut by hand. Then, also at his request, to as many cuts per rat as you like, with a bonus for needing only one. After he played that, chipping off slivers until the scale was level turned out too easy, so every cut after the first now costs patience. Items marked **[Call]** are the builder's, open to change after playing.
 
 ## Intent
 
@@ -51,7 +51,7 @@ The card that introduces a cheese gives the weight of a whole wheel, so you can 
 - What's left stays on the board in whatever shape it is, and the next cut starts from that.
 - A line over a gap takes only the biggest chunk it cuts off [Call]. Loops in a line are ignored, and shaky lines are evened out a little.
 - **Every cut adds to the scale, and the turn goes on.** Too little? Cut a bit more. Only serving, or the rat giving up, ends the turn.
-- **Every cut costs a fifth of the rat's patience [Call: the amount],** the first one too and whatever its size. That leaves room for one or two top-ups, but not for chipping away. A cut never takes the last 1.5 seconds, so there's always a moment to serve [Call].
+- **The first cut is free. Every one after it costs a fifth of the rat's patience [Call: the amount],** whatever its size. "First" means onto an empty scale, so it's free again after binning [Call]. That leaves room for one or two top-ups, but not for chipping away. A cut never takes the last 1.5 seconds, so there's always a moment to serve [Call].
 - A cut's cost is shown: that piece of the patience bar turns red and drops off, the order shakes, and the rat shudders and huffs.
 - **Cheese never runs out.** Once a cheese has less than a third of a wheel left, or less than twice what's still missing plus 2 slices, a whole wheel takes its place [Call: the numbers]. The doubling is because only the smaller part of a cut goes on the scale.
 

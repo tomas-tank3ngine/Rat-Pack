@@ -228,6 +228,7 @@ func part_first() -> void:
 	await picture("drawing")
 	await lift(line[2])
 	weighs(order.grams, "a wedge")
+	check(game.hud.falling_chunks() == 0, "the first cut costs no patience")
 	await seconds(0.9)
 	for button: PaperButton in [game.hud.serve_button, game.hud.bin_button, game.hud.pause_button]:
 		await has_words(button, button.text)

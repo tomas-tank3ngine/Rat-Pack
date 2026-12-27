@@ -286,23 +286,30 @@ func test_the_cheese_never_runs_out() -> void:
 		topping.bin()
 
 
-func test_every_cut_costs_patience() -> void:
+func test_every_cut_after_the_first_costs_patience() -> void:
 	var shift := at_counter()
 	var hits: Array = []
 	shift.patience_hit.connect(func(before: float, after: float) -> void: hits.append([before, after]))
 	near(shift.patience_left(), 1.0, "full to start with")
 	take(shift, 40)
-	near(shift.patience_left(), 0.8, "the first cut takes a fifth")
+	near(shift.patience_left(), 1.0, "the first cut is free")
+	same(hits.size(), 0, "with nothing to show")
 	take(shift, 10)
+	near(shift.patience_left(), 0.8, "the second takes a fifth")
+	take(shift, 5)
 	near(shift.patience_left(), 0.6, "however small the cut, so does the next")
 	same(hits.size(), 2, "and says so each time")
 	near(hits[1][0], 0.8, "from here")
 	near(hits[1][1], 0.6, "to here")
 	shift.cut(PackedVector2Array([Vector2(0.5, 0), Vector2.ZERO]))
 	near(shift.patience_left(), 0.6, "a line that cuts nothing is free")
+	shift.bin()
+	take(shift, 40)
+	near(shift.patience_left(), 0.6, "after binning, the first cut is free again")
 	shift.serve()
 	wait_for_rat(shift)
-	near(shift.patience_left(), 1.0, "the next rat starts afresh")
+	take(shift, 40)
+	near(shift.patience_left(), 1.0, "and for the next rat")
 
 
 func test_a_cut_always_leaves_a_moment_to_serve() -> void:
@@ -593,6 +600,7 @@ func test_tuning_resets_and_saves() -> void:
 	tuning.set("cut_cost", 0.0)
 	wait_for_rat(shift)
 	take(shift, 30)
+	take(shift, 10)
 	near(shift.patience_left(), 1.0, "so does the cost of a cut")
 
 

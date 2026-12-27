@@ -140,7 +140,7 @@ func show_how_to() -> void:
 	var made := Card.new().title("How to play")
 	made.say("A rat asks for some cheese by weight.")
 	made.say("Draw a line right across the cheese and lift your finger. The smaller part goes on the scale.")
-	made.say("Too little? Cut some more, but every cut uses up the rat's patience.")
+	made.say("Too little? Cut some more, but each extra cut uses up the rat's patience.")
 	made.say("Level is spot on. Cheese side down is too much.")
 	made.say("Get it in one cut for bonus stars!", 48, Color("c07a00"))
 	made.say("Serve when you're happy with it. Or pay ¼ star to bin it all and start over.")

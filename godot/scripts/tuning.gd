@@ -20,7 +20,7 @@ const SLIDERS := {
 
 ## Multiplies how long every rat waits.
 var patience: float = 1.0
-## The share of a full patience bar that each cut uses up.
+## The share of a full patience bar that each cut after the first uses up.
 var cut_cost: float = 0.2
 var start_stars: float = 3.0
 var bin_cost: float = 0.25
