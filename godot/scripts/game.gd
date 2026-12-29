@@ -142,7 +142,7 @@ func show_how_to() -> void:
 	made.say("Draw a line right across the cheese and lift your finger. The smaller part goes on the scale.")
 	made.say("Too little? Cut some more, but each extra cut uses up the rat's patience.")
 	made.say("Level is spot on. Cheese side down is too much.")
-	made.say("Get it in one cut for bonus stars!", 48, Color("c07a00"))
+	made.say("Get it on the first cut for bonus stars!", 48, Color("c07a00"))
 	made.say("Serve when you're happy with it. Or pay ¼ star to bin it all and start over.")
 	made.button("Got it", Look.GREEN, done)
 	made.on_back = done
@@ -321,7 +321,7 @@ func bin() -> void:
 
 func _served(result: Dictionary) -> void:
 	shop.give_pile()
-	shop.send_rat(result.points, Shift.LEAVE_TIME, result.one_cut)
+	shop.send_rat(result.points, Shift.LEAVE_TIME, result.first_cut)
 	hud.hide_order()
 	var color: Color = [Look.GREEN, Look.GREEN, Look.CHEESE, Look.RED, Look.RED][result.points]
 	var name: String = Hud.RATS[shift.order.rat]
@@ -333,11 +333,11 @@ func _served(result: Dictionary) -> void:
 		detail = "You put %s in. %s asked for %s." % [Cheeses.ALL[result.wrong_cheese].name, name, Cheeses.ALL[shift.order.cheese].flavour]
 	detail += "\n" + Look.star_change(result.stars)
 	if result.bonus > 0.0:
-		detail += ", with the one-cut bonus"
+		detail += ", with the first-cut bonus"
 	hud.toast(title, detail, color)
-	if result.one_cut:
+	if result.first_cut:
 		hud.celebrate()
-		sounds.play("one_cut")
+		sounds.play("first_cut")
 		sounds.buzz(120)
 		return
 	sounds.play("perfect" if result.points == 0 else ("sad" if result.points >= 3 else "happy"))
@@ -398,7 +398,7 @@ func _show_result(ended: Shift, game_finished: bool) -> void:
 	made.add(tally)
 	if not ended.cleared:
 		made.say("You need 3 stars to clear the level." if ended.stars > 0.0 else "You ran out of stars.")
-	made.say("Rats served: %d\nPerfect weights: %d\nOne-cut bonuses: %d\nRats who gave up: %d\nCheese wasted: %d g" % [ended.served_count, ended.perfect, ended.one_cuts, ended.lost, ended.wasted], 46, Look.SOFT)
+	made.say("Rats served: %d\nPerfect weights: %d\nFirst-cut bonuses: %d\nRats who gave up: %d\nCheese wasted: %d g" % [ended.served_count, ended.perfect, ended.first_cuts, ended.lost, ended.wasted], 46, Look.SOFT)
 	if game_finished:
 		made.button("Close up shop", Look.GREEN, show_ending)
 		made.on_back = show_ending

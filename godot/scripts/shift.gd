@@ -51,8 +51,8 @@ var cuts := 0
 
 var served_count := 0
 var perfect := 0
-## Rats served well from a single cut.
-var one_cuts := 0
+## Rats served well on the first cut.
+var first_cuts := 0
 var lost := 0
 var wasted := 0
 
@@ -194,13 +194,13 @@ func _use_patience() -> void:
 func serve() -> bool:
 	if not can_serve() or pile.is_empty():
 		return false
-	var result := Scoring.judge(order, pile, tuning.one_cut_bonus)
+	var result := Scoring.judge(order, pile, cuts, tuning.first_cut_bonus)
 	pile.clear()
 	served_count += 1
 	if result.points == 0:
 		perfect += 1
-	if result.one_cut:
-		one_cuts += 1
+	if result.first_cut:
+		first_cuts += 1
 	_add_stars(result.stars)
 	state = State.LEAVING
 	_clock = 0.0

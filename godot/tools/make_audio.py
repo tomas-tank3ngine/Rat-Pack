@@ -84,7 +84,7 @@ def sounds():
     save("lose", mix(1.5, *[(i * .24, pluck(n, .8)) for i, n in enumerate((67, 66, 65, 60))]), .5)
     # A cross little "hmph".
     save("huff", mix(.2, (0, chirp(880, 560, .07)), (.08, chirp(720, 430, .11) * (1 + .6 * np.sin(2 * np.pi * 42 * t(.11))))), .3)
-    save("one_cut", mix(1.5, *[(i * .06, pluck(n, .5) * .7) for i, n in enumerate((67, 72, 76, 79, 84))],
+    save("first_cut", mix(1.5, *[(i * .06, pluck(n, .5) * .7) for i, n in enumerate((67, 72, 76, 79, 84))],
         *[(.34, pluck(n, 1)) for n in (72, 76, 79, 84)], *[(.34 + i * .09, ring(hz(n), .7, BELL, 6) * .3) for i, n in enumerate((96, 100, 103, 108))]), .55)
 
 

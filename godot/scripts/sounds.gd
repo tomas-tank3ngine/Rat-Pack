@@ -2,7 +2,7 @@ class_name Sounds
 extends Node
 ## Plays sounds and music. Everything in sounds/ and music/ is made by tools/make_audio.py.
 
-const NAMES := ["chop", "clink", "bell", "happy", "sad", "perfect", "bin", "tap", "wheel", "win", "lose", "huff", "one_cut"]
+const NAMES := ["chop", "clink", "bell", "happy", "sad", "perfect", "bin", "tap", "wheel", "win", "lose", "huff", "first_cut"]
 
 var profile: Profile
 var _files := {}

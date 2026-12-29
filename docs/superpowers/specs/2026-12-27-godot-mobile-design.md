@@ -1,6 +1,6 @@
 # Cheese Monger on phones (Godot): design
 
-Date: 2026-12-27. Status: mechanics and levels approved by Tomas 2026-12-27. Cutting changed the same day, at his request, from turning a knife round 32 slice lines to drawing the cut by hand. Then, also at his request, to as many cuts per rat as you like, with a bonus for needing only one. After he played that, chipping off slivers until the scale was level turned out too easy, so every cut after the first now costs patience. Items marked **[Call]** are the builder's, open to change after playing.
+Date: 2026-12-27. Status: mechanics and levels approved by Tomas 2026-12-27. Cutting changed the same day, at his request, from turning a knife round 32 slice lines to drawing the cut by hand. Then, also at his request, to as many cuts per rat as you like, with a bonus for getting it on the first. After he played that, chipping off slivers until the scale was level turned out too easy, so every cut after the first now costs patience. Items marked **[Call]** are the builder's, open to change after playing.
 
 ## Intent
 
@@ -79,14 +79,14 @@ The card that introduces a cheese gives the weight of a whole wheel, so you can 
 - Everything on the scale is judged together. Points off = slices away from the order to the nearest slice, plus 2 if any piece is the wrong cheese, at most 4.
 - **Changed from the Unity game [Call]:** there, weight was only 60% of the score, so with the right cheese even a hopeless cut rated "OK" and cost nothing. Levels with one cheese couldn't be lost by cutting badly. A perfect weight of the wrong cheese is still "OK", as before.
 - 0 to 4 points off: Perfect +0.25, Good 0, OK 0, Bad −0.25, Terrible −0.5 stars.
-- **One-cut bonus:** +0.25 for a Perfect or Good weight from a single cut. Perfect used to be worth 0.5 by itself. It was halved because topping up makes it much easier, and at 0.5 you'd reach five stars without ever needing the bonus [Call: the numbers].
-- The bonus is celebrated: a "One cut!" sign, confetti, its own fanfare, and the rat spins as it jumps.
+- **First-cut bonus:** +0.25 for a Perfect or Good weight on a rat's very first cut. Topping up or binning loses it. Perfect used to be worth 0.5 by itself. It was halved because topping up makes it much easier, and at 0.5 you'd reach five stars without ever needing the bonus [Call: the numbers].
+- The bonus is celebrated: a "First cut!" sign, confetti, its own fanfare, and the rat spins as it jumps.
 - **After** serving, the game shows what was cut and what was asked for, in grams [Call]. That is how the player learns.
 - A rat that runs out of patience costs 1 star. Whatever was on the scale is binned for no extra stars, and the next rat starts with it empty.
 
 ### Binning
 
-- Bin clears everything off the scale and costs a quarter star at once [Call: the amount]. The same rat keeps waiting, with no extra time. A single good cut after that still earns the bonus.
+- Bin clears everything off the scale and costs a quarter star at once [Call: the amount]. The same rat keeps waiting, with no extra time.
 - The grams are counted as wasted. In the Unity game the cost was the round's limited stock.
 
 ### The scale

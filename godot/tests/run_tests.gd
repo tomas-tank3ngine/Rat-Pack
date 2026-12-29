@@ -190,37 +190,37 @@ func on_scale(cheese: String, weights: Array) -> Array:
 
 func test_scoring_table() -> void:
 	var order := {"cheese": "gouda", "slices": 8, "grams": 80}
-	# Rating, stars when built up from several cuts, stars from a single cut.
+	# Rating, stars when built up from several cuts, stars on the first cut.
 	var wanted := [["Perfect", 0.25, 0.5], ["Good", 0.0, 0.25], ["OK", 0.0, 0.0], ["Bad", -0.25, -0.25], ["Terrible", -0.5, -0.5]]
 	# Grams off, and the row it should land on. Gouda moves down a row every 10 g.
 	for row: Array in [[0, 0], [4, 0], [5, 1], [14, 1], [15, 2], [24, 2], [25, 3], [34, 3], [35, 4], [70, 4]]:
 		for way in [-1, 1]:
 			var grams: int = 80 + row[0] * way
-			var one := Scoring.judge(order, on_scale("gouda", [grams]), 0.25)
-			var many := Scoring.judge(order, on_scale("gouda", [grams - 5, 3, 2]), 0.25)
+			var one := Scoring.judge(order, on_scale("gouda", [grams]), 1, 0.25)
+			var many := Scoring.judge(order, on_scale("gouda", [grams - 5, 3, 2]), 3, 0.25)
 			for got: Dictionary in [one, many]:
 				same(got.points, row[1], "%d g off" % row[0])
 				same(got.rating, wanted[row[1]][0], "rating")
 				same(got.cut_grams, grams, "all the pieces together")
 			near(many.stars, wanted[row[1]][1], "stars for several cuts, %d g off" % row[0])
-			near(one.stars, wanted[row[1]][2], "stars for one cut, %d g off" % row[0])
+			near(one.stars, wanted[row[1]][2], "stars on the first cut, %d g off" % row[0])
 			near(one.stars - many.stars, one.bonus, "the bonus is told apart")
 			near(many.bonus, 0.0, "no bonus for several")
 	var heavy := {"cheese": "parmesan", "slices": 8, "grams": 160}
-	same(Scoring.judge(heavy, on_scale("parmesan", [169]), 0.25).points, 0, "heavier cheese gets more room")
+	same(Scoring.judge(heavy, on_scale("parmesan", [169]), 1, 0.25).points, 0, "heavier cheese gets more room")
 
 
 func test_wrong_cheese() -> void:
 	var order := {"cheese": "gouda", "slices": 12, "grams": 120}
-	var got := Scoring.judge(order, on_scale("cheddar", [120]), 0.25)
+	var got := Scoring.judge(order, on_scale("cheddar", [120]), 1, 0.25)
 	same(got.wrong_cheese, "cheddar", "knows which one is wrong")
 	same(got.points, 2, "right weight, wrong cheese")
 	near(got.bonus, 0.0, "no bonus for that")
-	same(Scoring.judge(order, on_scale("cheddar", [15]), 0.25).points, 4, "wrong in every way")
-	var mixed := Scoring.judge(order, on_scale("gouda", [100]) + on_scale("cheddar", [20]), 0.25)
+	same(Scoring.judge(order, on_scale("cheddar", [15]), 1, 0.25).points, 4, "wrong in every way")
+	var mixed := Scoring.judge(order, on_scale("gouda", [100]) + on_scale("cheddar", [20]), 2, 0.25)
 	same(mixed.wrong_cheese, "cheddar", "one wrong piece spoils it")
 	same(mixed.points, 2, "as much as all of it")
-	same(Scoring.judge(order, on_scale("gouda", [120]), 0.25).wrong_cheese, "", "nothing wrong")
+	same(Scoring.judge(order, on_scale("gouda", [120]), 1, 0.25).wrong_cheese, "", "nothing wrong")
 
 
 # --- a level ----------------------------------------------------------------
@@ -242,25 +242,26 @@ func test_pieces_add_up_on_the_scale() -> void:
 	check(not shift.bin(), "or bin")
 
 
-func test_one_cut_earns_a_bonus_and_topping_up_does_not() -> void:
+func test_only_the_first_cut_earns_a_bonus() -> void:
 	var one := at_counter()
 	take(one, one.order.grams)
 	one.serve()
-	near(one.stars, 3.5, "perfect in one cut")
-	same(one.one_cuts, 1, "counted")
+	near(one.stars, 3.5, "perfect on the first cut")
+	same(one.first_cuts, 1, "counted")
 	var two := at_counter()
 	take(two, two.order.grams - 20)
 	take(two, 20)
 	two.serve()
 	near(two.stars, 3.25, "perfect in two")
-	same(two.one_cuts, 0, "not counted")
+	same(two.first_cuts, 0, "not counted")
 	same(two.perfect, 1, "still perfect")
 	var again := at_counter()
 	take(again, 20)
 	again.bin()
 	take(again, again.order.grams)
 	again.serve()
-	near(again.stars, 3.25, "a fresh start on the scale can earn it, less the cost of binning")
+	near(again.stars, 3.0, "after binning it's no longer the first cut, so no bonus")
+	same(again.first_cuts, 0, "not counted either")
 
 
 func test_the_cheese_never_runs_out() -> void:

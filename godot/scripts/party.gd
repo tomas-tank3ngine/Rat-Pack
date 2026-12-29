@@ -1,6 +1,6 @@
 class_name Party
 extends Control
-## The celebration for getting it in one cut: a gold sign slapped on, and confetti from both sides.
+## The celebration for getting it on the first cut: a gold sign slapped on, and confetti from both sides.
 
 const LASTS := 1.35
 const COLORS := [Look.CHEESE, Look.GREEN, Look.RED, Look.PAPER, Color("5ab4ff")]
@@ -38,7 +38,7 @@ func _init() -> void:
 		add_child(popper)
 	_sign.size = Vector2(640, 170)
 	_sign.pivot_offset = _sign.size / 2
-	var words := Look.label("One cut!", 116)
+	var words := Look.label("First cut!", 116)
 	_sign.add_child(words)
 	Look.full(words)
 	_sign.visible = false

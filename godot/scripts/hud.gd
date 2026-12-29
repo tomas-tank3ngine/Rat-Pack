@@ -229,7 +229,7 @@ func falling_chunks() -> int:
 	return _chunks.get_child_count()
 
 
-## For a good weight in one cut. The sign goes just above the message.
+## For a good weight on the first cut. The sign goes just above the message.
 func celebrate() -> void:
 	_party.start(Vector2(size.x / 2, _toast.position.y - 92))
 

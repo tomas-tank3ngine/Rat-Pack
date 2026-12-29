@@ -8,12 +8,13 @@ const WORST := 4
 const WRONG_CHEESE := 2
 const RATINGS := ["Perfect", "Good", "OK", "Bad", "Terrible"]
 const STARS := [0.25, 0.0, 0.0, -0.25, -0.5]
-## The worst rating that still earns the bonus for doing it in one cut.
-const ONE_CUT_UP_TO := 1
+## The worst rating that still earns the bonus for getting it on the first cut.
+const FIRST_CUT_UP_TO := 1
 
 
-## `pile` is what's on the scale: [{"cheese", "grams"}]. The bonus is for a good weight in one cut.
-static func judge(order: Dictionary, pile: Array, one_cut_bonus: float) -> Dictionary:
+## `pile` is what's on the scale: [{"cheese", "grams"}]. `cuts` is how many it took,
+## binned ones too. The bonus is for a good weight on the very first.
+static func judge(order: Dictionary, pile: Array, cuts: int, first_cut_bonus: float) -> Dictionary:
 	var grams := 0
 	var wrong := ""
 	for piece: Dictionary in pile:
@@ -24,14 +25,14 @@ static func judge(order: Dictionary, pile: Array, one_cut_bonus: float) -> Dicti
 	var points := mini(roundi(absf(grams - order.grams) / Cheeses.ALL[order.cheese].slice_grams), WORST)
 	if wrong:
 		points = mini(points + WRONG_CHEESE, WORST)
-	var one_cut := pile.size() == 1 and points <= ONE_CUT_UP_TO
-	var bonus := one_cut_bonus if one_cut else 0.0
+	var first_cut := cuts == 1 and points <= FIRST_CUT_UP_TO
+	var bonus := first_cut_bonus if first_cut else 0.0
 	return {
 		"points": points,
 		"rating": RATINGS[points],
 		"stars": STARS[points] + bonus,
 		"bonus": bonus,
-		"one_cut": one_cut,
+		"first_cut": first_cut,
 		## The first cheese on the scale that wasn't asked for, or "".
 		"wrong_cheese": wrong,
 		"cut_grams": grams,
