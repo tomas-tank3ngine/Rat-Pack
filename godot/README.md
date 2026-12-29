@@ -1,6 +1,6 @@
-# Cheese Monger for Android (Godot)
+# Cheese Monger for phones and browsers (Godot)
 
-The phone version of Cheese Monger: nine levels, one cheese to start with, then two, then three. The Unity jam
+The drawing version of Cheese Monger, for Android and for the web (itch.io): nine levels, one cheese to start with, then two, then three. The Unity jam
 game in the rest of this repo is separate and unchanged. The design is in
 `docs/superpowers/specs/2026-12-27-godot-mobile-design.md`.
 
@@ -23,7 +23,7 @@ Godot 4.8 (standard, not .NET). Import `godot/project.godot` and press play. The
 - In a test build, Settings > Tuning has sliders to try on the phone. Release builds leave it out.
 
 ## Tests
-On Linux with `xvfb`, about 20 seconds. The second argument is a folder for pictures of every screen:
+On Linux with `xvfb`, about 25 seconds. The second argument is a folder for pictures of every screen:
 ```
 godot/tests/run_all.sh /path/to/godot /tmp/pictures
 ```
@@ -31,6 +31,20 @@ The rules alone, on any system:
 ```
 godot --headless --path godot -s tests/run_tests.gd
 ```
+
+## Web (itch.io)
+Install the export templates, then use Project > Export > Web, or:
+```
+mkdir -p godot/build/web
+godot --headless --path godot --export-release Web build/web/index.html
+```
+Zip the files inside `build/web`, with `index.html` at the top level, not in a folder. On itch.io:
+
+- Kind of project: HTML. Tick "This file will be played in the browser" on the zip.
+- Embed in page, 450 × 800, with the fullscreen button on. Mobile friendly, portrait.
+- Leave SharedArrayBuffer support off: the build doesn't use threads.
+
+On a wide screen the game keeps its phone shape in the middle. Progress is saved in the player's browser.
 
 ## Android
 `export_presets.cfg` has the settings. In Godot, install the export templates, set the Android SDK and Java paths

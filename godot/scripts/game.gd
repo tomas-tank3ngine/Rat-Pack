@@ -64,6 +64,10 @@ func _ready() -> void:
 
 func _fit() -> void:
 	var window := DisplayServer.window_get_size()
+	# Tall screens are filled. On wide ones, such as a browser, the shop keeps its shape in the middle.
+	var base := get_window().content_scale_size
+	var wide := window.x * base.y > window.y * base.x
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if wide else Window.CONTENT_SCALE_ASPECT_EXPAND
 	var safe := DisplayServer.get_display_safe_area()
 	var ratio := _page.size.x / maxf(window.x, 1.0)
 	var top := 0.0
@@ -139,7 +143,7 @@ func show_how_to() -> void:
 			close_card()
 	var made := Card.new().title("How to play")
 	made.say("A rat asks for some cheese by weight.")
-	made.say("Draw a line right across the cheese and lift your finger. The smaller part goes on the scale.")
+	made.say("Draw a line right across the cheese and let go. The smaller part goes on the scale.")
 	made.say("Too little? Cut some more, but each extra cut uses up the rat's patience.")
 	made.say("Level is spot on. Cheese side down is too much.")
 	made.say("Get it on the first cut for bonus stars!", 48, Color("c07a00"))
@@ -155,7 +159,8 @@ func show_settings() -> void:
 	var made := Card.new().title("Settings")
 	made.switch("Sound", profile.sound, func(on: bool) -> void: _set_option("sound", on))
 	made.switch("Music", profile.music, func(on: bool) -> void: _set_option("music", on))
-	made.switch("Vibration", profile.vibration, func(on: bool) -> void: _set_option("vibration", on))
+	if OS.has_feature("mobile") or OS.has_feature("web_android"):
+		made.switch("Vibration", profile.vibration, func(on: bool) -> void: _set_option("vibration", on))
 	made.button("How to play", Look.PAPER, show_how_to)
 	if OS.is_debug_build() and not from_level:
 		made.button("Tuning (test builds)", Look.PAPER, show_tuning)
@@ -503,5 +508,5 @@ func _go_back() -> void:
 		card.on_back.call()
 	elif shift and not shift.over():
 		pause()
-	elif shift == null and card == null:
+	elif shift == null and card == null and not OS.has_feature("web"):
 		get_tree().quit()

@@ -72,7 +72,7 @@ func color_at(at: Vector2) -> Color:
 func touch(finger: int, at: Vector2, down: bool) -> void:
 	var event := InputEventScreenTouch.new()
 	event.index = finger
-	event.position = at * scale
+	event.position = root.get_final_transform() * at
 	event.pressed = down
 	Input.parse_input_event(event)
 	await frames(2)
@@ -81,7 +81,7 @@ func touch(finger: int, at: Vector2, down: bool) -> void:
 func drag(finger: int, at: Vector2) -> void:
 	var event := InputEventScreenDrag.new()
 	event.index = finger
-	event.position = at * scale
+	event.position = root.get_final_transform() * at
 	Input.parse_input_event(event)
 	await frames(2)
 
@@ -442,3 +442,23 @@ func part_ending() -> void:
 	await tap(game.level_map.settings_button)
 	await press("Tuning (test builds)")
 	await picture("tuning")
+
+
+## On a wide screen, such as a browser in full screen, the shop keeps its shape in the middle.
+func part_wide() -> void:
+	var shown := root.get_visible_rect().size
+	check(is_equal_approx(shown.x, 1080.0) and is_equal_approx(shown.y, 1920.0), "keeps its shape: %s" % shown)
+	await picture("map")
+	await open_level(1)
+	await rat_waiting()
+	await seconds(0.4)
+	await cut(game.shift.order.grams)
+	weighs(game.shift.order.grams, "a cut in the right place")
+	await seconds(0.8)
+	await picture("on_scale")
+	await tap(game.hud.serve_button)
+	check(game.shift.served_count == 1 and game.hud.celebrating(), "served")
+	root.size = Vector2i(500, 1000)
+	await seconds(0.2)
+	shown = root.get_visible_rect().size
+	check(is_equal_approx(shown.x, 1080.0) and is_equal_approx(shown.y, 2160.0), "fills a tall one again: %s" % shown)

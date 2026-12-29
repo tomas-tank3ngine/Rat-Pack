@@ -9,8 +9,10 @@ out="$(cd "$out" && pwd)"
 "$godot" --headless --path . --import >"$out/import.log" 2>&1
 pids=()
 "$godot" --headless --path . -s tests/run_tests.gd >"$out/rules.log" 2>&1 & pids+=($!)
-for part in first touch lose ending; do
-	XDG_DATA_HOME="$(mktemp -d)" xvfb-run -a "$godot" --path . --resolution "$size" --fixed-fps 60 \
+for part in first touch lose ending wide; do
+	shape="$size"
+	[ $part = wide ] && shape=1280x720
+	XDG_DATA_HOME="$(mktemp -d)" xvfb-run -a "$godot" --path . --resolution "$shape" --fixed-fps 60 \
 		--audio-driver Dummy -s tests/screen_test.gd -- "$out" "$part" >"$out/$part.log" 2>&1 & pids+=($!)
 done
 failed=0

@@ -97,6 +97,14 @@ Tilt = (piece − order) ÷ order, held to ±1, easing into place. Level is spot
 
 Title and level map, a card before each level, the shop, pause, level result, how to play (first launch, and from Settings), settings (sound, music, vibration), and a tuning page in test builds only.
 
+## Browser version (itch.io)
+
+The same game and rules, exported for the web. A mouse draws the cut as a finger does.
+
+- A wide window keeps the phone shape in the middle, with plain bars at the sides. Tall windows are filled.
+- No tuning page (it's a release build), and the vibration setting only shows on phones.
+- No threads, so it needs no special setting on itch.io.
+
 ## Edge cases
 
 - A second finger, or the app losing focus, rubs out the line and never cuts.

@@ -29,7 +29,7 @@ game is lost at zero stars.
   RatProfileSO, RoundConfigSO and their assets).
 - Assets/3D/: Giuls' models, materials (Ghost.mat is the knife preview material) and prefabs.
 
-- godot/: the Android phone version, a separate Godot 4.8 game with nine levels (see godot/README.md). It shares the
+- godot/: the phone and browser (itch.io) version, a separate Godot 4.8 game with nine levels (see godot/README.md). It shares the
   team's models but none of the Unity code. Nothing in it is imported by Unity.
 
 ## Things that will bite you
