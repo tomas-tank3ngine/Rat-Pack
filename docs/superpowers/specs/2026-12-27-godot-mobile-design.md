@@ -11,7 +11,7 @@ Turn the jam game into an Android phone game, built in Godot the same way as Tom
 - **Phone held upright, one thumb.** The rat and its order are at the top, the scale is in the middle, the cheese is at the bottom.
 - **Draw the cut.** The cheese splits along the line your finger draws, whatever its shape, and weighs what it weighs to the gram. See Cutting.
 - **Same core rules as the Unity game:** serve or bin, the scale's tilt is the only feedback before serving, the same ratings and star effects, patience, stars.
-- **Nine levels, cleared in order.** Three with one cheese, three with two, three with three.
+- **Ten levels, cleared in order.** Three with one cheese, three with two, three with three. Then a tenth, added at Tomas's request, where the scale is broken.
 - **Each cheese has its own weight [Call]:** the same order needs a different wedge from each cheese, so a new cheese is a new thing to learn.
 - **The team's 3D models,** shrunk for phones.
 
@@ -68,11 +68,13 @@ The card that introduces a cheese gives the weight of a whole wheel, so you can 
 | 7 | + Parmesan | 6 | 40 s | 4-8 |
 | 8 | all | 7 | 30 s | 3-12 |
 | 9 | all | 8 | 22 s | 3-14 |
+| 10, broken scale | all | 6 | 35 s | 4-12 |
 
 - When a cheese is new, the first two rats ask for it. Every cheese in a level is asked for at least once.
 - You start each level with 3 stars of 5. Finish with **at least 3** to clear it. Hitting 0 ends the level at once.
 - Clearing earns cheese wedges: one for 3 stars, two for 4, three for 4.5. The best result is saved, and levels can be replayed.
-- Clearing level 9 finishes the game: a closing screen with the wedge total and the team's credits.
+- **Level 10 has a broken scale.** It never moves, so weight is judged by eye alone. It's stuck crooked with a "BROKEN" note on it, because stuck level would look like a perfect weight [Call]. The card before the level says so too. The rules and scoring are the same, and serving still shows the grams.
+- Clearing level 10 finishes the game: a closing screen with the wedge total and the team's credits.
 
 ### Serving
 
@@ -95,7 +97,7 @@ Tilt = (piece − order) ÷ order, held to ±1, easing into place. Level is spot
 
 ## Screens
 
-Title and level map, a card before each level, the shop, pause, level result, how to play (first launch, and from Settings), settings (sound, music, vibration), and a tuning page in test builds only.
+Title and level map, a card before each level, the shop, pause, level result, how to play (opens by itself on the first launch, and is at the top of Settings), settings (sound, music, vibration), and a tuning page in test builds only.
 
 ## Browser version (itch.io)
 

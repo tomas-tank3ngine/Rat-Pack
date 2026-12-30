@@ -477,7 +477,11 @@ func test_no_two_orders_in_a_row_are_the_same() -> void:
 
 
 func test_levels_go_one_two_three_cheeses() -> void:
-	same(Levels.COUNT, 9, "nine levels")
+	same(Levels.COUNT, 10, "nine levels and a last one")
+	for level in range(1, Levels.COUNT + 1):
+		same(Levels.get_level(level).get("broken_scale", false), level == 10, "broken scale in level %d" % level)
+	same(Levels.get_level(10).cheeses.size(), 3, "all three cheeses in the last")
+	check(not Levels.get_level(10).has("introduces"), "and none of them new")
 	for level in range(1, 10):
 		same(Levels.get_level(level).cheeses.size(), ceili(level / 3.0), "cheeses in level %d" % level)
 
@@ -547,7 +551,7 @@ func test_levels_unlock_in_order() -> void:
 	check(not profile.unlocked(2), "a loss unlocks nothing")
 	profile.record(1, 1)
 	check(profile.unlocked(2) and not profile.unlocked(3), "the next one")
-	check(not profile.unlocked(10) and not profile.unlocked(0), "no level past the end")
+	check(not profile.unlocked(Levels.COUNT + 1) and not profile.unlocked(0), "no level past the end")
 
 
 func test_best_result_is_kept() -> void:
@@ -560,7 +564,9 @@ func test_best_result_is_kept() -> void:
 	check(not profile.finished(), "not done")
 	for level in range(1, 10):
 		profile.record(level, 1)
-	check(profile.finished(), "all nine")
+	check(profile.unlocked(10) and not profile.finished(), "clearing the ninth opens the last")
+	profile.record(10, 1)
+	check(profile.finished(), "all of them")
 
 
 func test_progress_survives_a_restart() -> void:

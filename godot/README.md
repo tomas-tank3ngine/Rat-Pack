@@ -1,6 +1,6 @@
 # Cheese Monger for phones and browsers (Godot)
 
-The drawing version of Cheese Monger, for Android and for the web (itch.io): nine levels, one cheese to start with, then two, then three. The Unity jam
+The drawing version of Cheese Monger, for Android and for the web (itch.io): nine levels, one cheese to start with, then two, then three, and a last one where the scale is broken. The Unity jam
 game in the rest of this repo is separate and unchanged. The design is in
 `docs/superpowers/specs/2026-12-27-godot-mobile-design.md`.
 

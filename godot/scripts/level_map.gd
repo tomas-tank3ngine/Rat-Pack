@@ -1,6 +1,6 @@
 class_name LevelMap
 extends Control
-## The title and the nine levels, a shelf for each cheese.
+## The title and the levels: a shelf for each cheese, then the last one.
 
 signal level_asked(level: int)
 signal settings_asked
@@ -39,13 +39,16 @@ func _init(saved: Profile, how: Tuning) -> void:
 	logo.texture = load("res://art/logo.webp")
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size = Vector2(0, 360)
+	logo.custom_minimum_size = Vector2(0, 330)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.add_child(logo)
 	_page.add_child(_total)
 
 	for shelf in 3:
-		_page.add_child(_shelf(shelf))
+		var cheese: String = Levels.get_level(shelf * 3 + 1).introduces
+		var name: String = ("" if shelf == 0 else "+ ") + Cheeses.ALL[cheese].name
+		_page.add_child(_shelf(name, range(shelf * 3 + 1, shelf * 3 + 4), 200))
+	_page.add_child(_shelf("Broken scale", [Levels.COUNT], 176))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 26)
@@ -61,22 +64,20 @@ func _init(saved: Profile, how: Tuning) -> void:
 	refresh()
 
 
-func _shelf(shelf: int) -> Control:
-	var cheese: String = Levels.get_level(shelf * 3 + 1).introduces
+func _shelf(title: String, levels: Array, high: float) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(Look.label(("" if shelf == 0 else "+ ") + Cheeses.ALL[cheese].name, 50, Look.CHEESE))
+	column.add_child(Look.label(title, 50, Look.CHEESE))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 26)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(row)
-	for i in 3:
-		var level := shelf * 3 + i + 1
+	for level: int in levels:
 		var made := PaperButton.new(str(level), Look.PAPER, 100)
 		made.tear = 30 + level
 		made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		made.custom_minimum_size = Vector2(0, 230)
+		made.custom_minimum_size = Vector2(0, high)
 		made.pressed.connect(level_asked.emit.bind(level))
 		var wedges := Meter.new(Meter.Kind.WEDGES, 3, 52)
 		made.add_child(wedges)

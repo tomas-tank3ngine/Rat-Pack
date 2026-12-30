@@ -1,9 +1,9 @@
 class_name Levels
 extends RefCounted
-## The nine levels: three with one cheese, three with two, three with three.
-## Each set goes from slow, to practice, to a rush.
+## Nine levels: three with one cheese, three with two, three with three. Each set goes from slow, to
+## practice, to a rush. Then a last one where the scale is broken, so there's only your eye.
 
-const COUNT := 9
+const COUNT := 10
 ## Finish with at least this many stars to clear a level.
 const STARS_TO_CLEAR := 3.0
 
@@ -12,10 +12,15 @@ const _PACE := [
 	{"title": "Busy morning", "patience": 30.0, "least": 3, "most": 12},
 	{"title": "Lunch rush", "patience": 22.0, "least": 3, "most": 14},
 ]
+const _LAST := {"title": "Trust your eye", "patience": 35.0, "least": 4, "most": 12, "rats": 6, "broken_scale": true}
 const _ORDER := ["gouda", "cheddar", "parmesan"]
 
 
 static func get_level(level: int) -> Dictionary:
+	if level == COUNT:
+		var last := _LAST.duplicate()
+		last.cheeses = _ORDER.duplicate()
+		return last
 	var set_number := (level - 1) / 3
 	var step := (level - 1) % 3
 	var info: Dictionary = _PACE[step].duplicate()

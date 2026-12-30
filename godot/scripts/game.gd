@@ -4,7 +4,7 @@ extends Node
 
 const SWIPE := 140.0
 ## Goes up when the rules change enough that players should read them again.
-const HOW_TO := 4
+const HOW_TO := 5
 const RESULT_DELAY := 1.9
 
 var tuning := Tuning.new()
@@ -93,6 +93,7 @@ func show_map() -> void:
 	shop.set_cheeses(["gouda"])
 	shop.show_cheese("gouda", true)
 	shop.weigher.balance = 0.0
+	shop.weigher.broken = false
 	hud.visible = false
 	level_map.visible = true
 	level_map.refresh()
@@ -117,6 +118,9 @@ func show_intro(level: int) -> void:
 	sounds.play("tap")
 	var info := Levels.get_level(level)
 	var made := Card.new().title("Level %d" % level).say(info.title, 56, Look.SOFT)
+	if info.get("broken_scale", false):
+		made.say("The scale is broken!", 64, Color("d8372b"))
+		made.say("It won't move, whatever you cut. You'll have to judge the weight by eye.")
 	if info.has("introduces"):
 		var about: Dictionary = Cheeses.ALL[info.introduces]
 		var whole := Cheeses.wheel_grams(info.introduces)
@@ -157,11 +161,11 @@ func show_settings() -> void:
 	sounds.play("tap")
 	var from_level := shift != null
 	var made := Card.new().title("Settings")
+	made.button("How to play", Look.GREEN, show_how_to)
 	made.switch("Sound", profile.sound, func(on: bool) -> void: _set_option("sound", on))
 	made.switch("Music", profile.music, func(on: bool) -> void: _set_option("music", on))
 	if OS.has_feature("mobile") or OS.has_feature("web_android"):
 		made.switch("Vibration", profile.vibration, func(on: bool) -> void: _set_option("vibration", on))
-	made.button("How to play", Look.PAPER, show_how_to)
 	if OS.is_debug_build() and not from_level:
 		made.button("Tuning (test builds)", Look.PAPER, show_tuning)
 	var back := show_pause if from_level else close_card
@@ -258,6 +262,7 @@ func start(level: int) -> void:
 	shop.set_cheeses(shift.info.cheeses)
 	shop.show_cheese(shift.chosen, true)
 	shop.weigher.balance = -1.0
+	shop.weigher.broken = shift.info.get("broken_scale", false)
 	hud.start(shift.info.cheeses)
 	_fit()
 	_next_rat()
